@@ -2,15 +2,17 @@ import {use,box,cut,line,oval,grain,glint,stamp} from '../art/pixels.mjs'
 import {lights,ink,paper,wood,navy,gold,red,green,orange} from '../art/palette.mjs'
 import {boat,calico,flower,food,fryer,guest,giftHeart,skillet,steam,tool} from '../art/sprites.mjs'
 import {cameo,trophy} from '../art/cameoSprites.mjs'
+import {couplets,upsideFu,lantern,plaque,scarf,firework} from '../art/festivalSprites.mjs'
 import {visitors,trophies} from '../core/cameos.mjs'
 import {drawIntro,drawShutter,drawSleep,drawMiniGame} from './cutscenes.mjs'
+import {drawFestival} from './festivalRenderer.mjs'
 import {guests,recipes} from '../core/config.mjs'
 import {missing,hz,canClose,regularHint} from '../core/engine.mjs'
 import {recipe,regularTicket} from '../core/market.mjs'
 import {tableBlocked,tooLateToPack} from '../core/orders.mjs'
 import {clock} from '../core/format.mjs'
 import {width,height,stoves,ticket,tableSign,tableSignB,blueSign,riderSign,riderMain,riderSide,
-  shutter,titleSound,bookSound,close,pause} from './layout.mjs'
+  shutter,titleSound,festivalSwitch,festivalGate,bookSound,close,pause} from './layout.mjs'
 
 const cream='#fff6dc', honey='#ffc268', jade='#245351', rust='#98392b'
 const labels=[]
@@ -92,8 +94,8 @@ function leaves(x,y,n) {
     }
   }
 }
-// 绘制老街、远楼和青砖地。phase 是晨光阶段，frame 是六帧时钟，cover 表示标题全景。
-function street(phase,frame,cover) {
+// 绘制老街、远楼和青砖地。phase 是晨光阶段，frame 是六帧时钟，cover 表示标题全景，festival 表示新春。
+function street(phase,frame,cover,festival=false) {
   const [top,bottom,mist,far,road,wall]=lights[phase]
   const base=cover?183:57, horizon=cover?151:42
   sky(horizon,cover?'#6894b3':top,cover?'#ffcf87':bottom)
@@ -104,6 +106,11 @@ function street(phase,frame,cover) {
   }
   for (let i=0;i<9;i++)
     cloud((i*83+Math.floor(frame/6))%618-105,horizon-9-grain(i+45,cover?69:18),cover?2:1,mist)
+  if (festival) {
+    const age=frame%21, i=Math.floor(frame/21)
+    if (age<7) firework((cover?[143,333,119,359]:[155,312,90,379])[i%4],
+      cover?135:24,age/7,cover?19:11,[gold,'#ff6958','#86fff2',cream][i%4])
+  }
   box(0,horizon,width,base-horizon,far)
   for (let i=0;i<36;i++) {
     const x=i*14, y=horizon-grain(i+30,cover?16:9)
@@ -256,9 +263,10 @@ function audioButton(rect,music,on,wide) {
   if (!on) line(cx-6,cy+6,cx+5,cy-6,red,2)
   label((music?'音乐':'音效')+(wide?(on?' 开':' 关'):''),x+(wide?40:w/2),y+(wide?16:27),9,cream)
 }
-// 绘制开场挂匾、招财猫和早餐。f 为动画帧，sound 为声音开关状态。
-function cover(f,sound) {
-  street(1,f,true)
+// 绘制开场挂匾、招财猫和早餐。g 为店铺，f 为动画帧，sound 为声音开关状态。
+function cover(g,f,sound) {
+  const festive=g.festival?.enabled
+  street(1,f,true,festive)
   for (const x of [0,461]) {
     box(x,0,19,218,ink)
     box(x+2,0,14,218,'#81402f')
@@ -270,8 +278,13 @@ function cover(f,sound) {
     box(x-1,0,2,68,honey)
     for (let y=28;y<58;y+=6) box(x-2,y,5,2,wood)
   }
-  for (const x of [46,434]) lamp(x,60,true)
+  if (festive) {
+    for (const x of [41,439]) lantern(x,0,62,f,15)
+    for (const x of [9,470]) upsideFu(x,110)
+    couplets(75,405,39,14,label)
+  } else for (const x of [46,434]) lamp(x,60,true)
   awning(true,1)
+  if (festive && g.festival.plaque) plaque(240,36,label,11)
   // 木匾采用两道金线和四角回纹，字影与字面分开绘制。
   cut(95,51,290,77,'#39222b66',5)
   cut(95,46,290,77,ink,5)
@@ -323,6 +336,15 @@ function cover(f,sound) {
   box(x+5,y+3,w-10,2,'#fff9b2')
   for (let j=0;j<8;j++) box(x+20+j+f%2,y+10+j,1,15-2*j,rust)
   label('拉开卷帘门',249,170,16,'#652925')
+  const [sx,sy,sw,sh]=festivalSwitch
+  tile(sx,sy,sw,sh,festive?'#9b2632':jade,honey)
+  label('过大年：'+(festive?'开':'关'),sx+sw/2,sy+16,12,cream)
+  if (festive) {
+    const [gx,gy,gw,gh]=festivalGate
+    tile(gx,gy,gw,gh,'#9b2632',honey)
+    for (const u of [gx+13,gx+gw-13]) glint(u,gy+15,gold,2)
+    label('新春庙会',gx+gw/2,gy+16,13,gold,'sign')
+  }
   audioButton(titleSound[0],true,sound.music,true)
   audioButton(titleSound[1],false,sound.effects,true)
 }
@@ -457,12 +479,17 @@ function customer(g,order,f,pose='idle',dx=0) {
   if (order.cameo) {
     // 有木牌时缩小立绘，首格避开纸船，中间两格避开店名和旧票。
     const center=x+[62,44,64,54][order.slot]
-    cameo(order.cameo,center,y,f,y===4?1:2)
-  } else guest(order.guest,x+38,y,f,pose)
+    const s=y===4?1:2
+    cameo(order.cameo,center,y,f,s)
+    if (g.festival?.enabled) scarf(center,y+14*s+Math.floor(f/3)%2,s)
+  } else {
+    guest(order.guest,x+38,y,f,pose)
+    if (g.festival?.enabled) scarf(x+53,y+22+Math.floor(f/3)%2,1)
+  }
 }
 
-// 在空票位并排画成交立绘和两行对白。order 为已交付的奇遇单，f 为动画帧。
-function cameoReply(order,f) {
+// 在空票位并排画成交立绘和两行对白。g 为店铺，order 为已交付的奇遇单，f 为动画帧。
+function cameoReply(g,order,f) {
   const [x,y]=ticket(order.slot), text=order.cameoLine
   const mid=Math.ceil(text.length/2)
   const split=text[mid]==='，'?mid+1:mid
@@ -472,6 +499,7 @@ function cameoReply(order,f) {
   label(text.slice(0,split),x+39,y+15,8)
   label(text.slice(split),x+39,y+25,8)
   cameo(order.cameo,x+95,y+9,f,1,true)
+  if (g.festival?.enabled) scarf(x+95,y+23+Math.floor(f/3)%2,1)
 }
 
 // 绘制票夹与一份订单。g 是店铺，order 是订单，f 是动画帧。
@@ -570,13 +598,20 @@ function coldMist(tick) {
 
 // 绘制街坊和窗台提示。g 是店铺，f 是动画帧，phase 是光照段，effects 是未播完的事件，lined 为内衬选择。
 function storefront(g,f,phase,effects,lined) {
-  street(phase,f,false)
-  for (const x of [136,344]) lamp(x,29,false)
+  const festive=g.festival?.enabled
+  street(phase,f,false,festive)
+  if (festive) {
+    for (const x of [124,356]) lantern(x,0,20,f,7)
+  } else for (const x of [136,344]) lamp(x,29,false)
   awning(false,phase)
   if (g.eventId==='rain') springRain(g.tick)
   if (g.eventId==='snow') lightSnow(g.tick)
   if (g.eventId==='cold') coldMist(g.tick)
   const hint=regularHint(g)
+  if (festive) {
+    for (const x of [97,382]) upsideFu(x,11)
+    if (g.festival.plaque) plaque(hint?319:240,hint?9:22,label,7)
+  }
   if (hint) {
     const {at,dishes}=regularTicket(g.shop,hint)
     tile(200,1,80,26,'#dad5c6',f%2?gold:wood)
@@ -584,9 +619,10 @@ function storefront(g,f,phase,effects,lined) {
     label(guests[hint].name+'旧票',257,8,9)
     label(Math.ceil(at-g.tick/hz)+'秒到',257,18,9,rust)
   } else {
-    tile(200,0,80,22,'#7a2e28')
-    label('晨光早点铺',240,10,11,paper,'sign')
-    for (const x of [207,273]) glint(x,9,gold,2)
+    const compact=festive && g.festival.plaque
+    tile(200,0,80,compact?16:22,'#7a2e28')
+    label('晨光早点铺',240,compact?7:10,11,paper,'sign')
+    for (const x of [207,273]) glint(x,compact?7:9,gold,2)
   }
   box(0,60,480,45,wood)
   box(0,61,480,3,'#cf8350')
@@ -595,6 +631,9 @@ function storefront(g,f,phase,effects,lined) {
     box(24*j,65,2,36,'#5b312b')
     box(24*j+3,65,1,36,'#995d42')
   }
+  // 第二天的旧票占据左柱，临时把左联挪到前两格票夹之间。
+  const pinned=g.day===2 && g.pinned && !hint
+  if (festive) couplets(pinned?124:6,474,23,8,label)
   // 交付特效仅持续 0.4 秒，空票位用成交时刻保留两秒对白，新单优先。
   const replies=[]
   for (const o of g.orders) if (o.cameo && o.status==='served' && g.tick/hz-o.servedAt<2)
@@ -607,7 +646,7 @@ function storefront(g,f,phase,effects,lined) {
   for (const [i,o] of g.slots.entries()) {
     const [x,y,w,h]=ticket(i)
     if (o) orderSlip(g,o,f)
-    else if (replies[i]) cameoReply(replies[i],f)
+    else if (replies[i]) cameoReply(g,replies[i],f)
     else {
       cut(x,y+3,w,h-6,'#542d2b')
       cut(x+1,y+4,w-2,h-8,'#693a30')
@@ -633,7 +672,7 @@ function storefront(g,f,phase,effects,lined) {
     box(x-2,19,20,1,honey)
     trophy(id,x,3)
   }
-  if (g.day===2 && g.pinned && !hint) {
+  if (pinned) {
     if (g.boat) boat(6,39,2)
     else {
       tile(3,22,43,37,'#dad5c6')
@@ -861,10 +900,14 @@ export function createRenderer(canvas) {
   if (!ctx || !out) throw Error('无法创建游戏画布 2D 上下文')
   // 渲染当前画面。g 为店铺，sound 为音频，effects 为短动画，time 为毫秒时钟，lined 为内衬选择。
   // scene 为过场参数，kind 指定类型，act 为幕号，ms 为已过毫秒，progress 为开门比例，wave 为放波帧数。
+  // 庙会传入 {kind:'festival',game}，game 为 createFestivalGame 返回的活动局。
   return function draw(g,sound,effects,time,lined=false,scene=null) {
     use(ctx)
     labels.length=0
-    if (scene?.kind==='intro') drawIntro(scene.act,scene.ms,art)
+    if (scene?.kind==='festival') {
+      if (!g.festival?.enabled) throw Error('庙会未开启')
+      drawFestival(scene.game,time,art)
+    } else if (scene?.kind==='intro') drawIntro(scene.act,scene.ms,art)
     else if (scene?.kind==='sleep') drawSleep(scene.ms,art)
     else if (scene?.kind==='shutter') {
       const f=Math.floor(scene.ms*6/1000)
@@ -873,7 +916,7 @@ export function createRenderer(canvas) {
     } else if (scene?.kind==='miniGame' && g.miniGame) drawMiniGame(g.miniGame,time,art,scene.wave)
     else if (scene) throw Error('当前状态不可绘制过场 '+scene.kind)
     else if (g.miniGame) drawMiniGame(g.miniGame,time,art)
-    else if (g.screen==='title') cover(Math.floor(time*6/1000),sound)
+    else if (g.screen==='title') cover(g,Math.floor(time*6/1000),sound)
     else business(g,Math.floor(g.tick/10),sound,effects,lined)
     const scale=canvas.width/width
     out.imageSmoothingEnabled=false

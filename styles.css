@@ -281,3 +281,233 @@ article[data-kind="sleep"] .strip { left:auto; right:2cqw; transform:none; font-
   border:.38cqw solid #452537; box-shadow:inset 0 -.45cqw #ce894a,0 .36cqw #452537;
 }
 .lanes button:hover span,.lanes button:active span { background:#ffbd4a }
+
+/* 标题的两枚街坊招牌与手账入口共用木边和金字。 */
+#actions button[name="parlor"],.street-links button {
+  background:#853d2f; color:#ffedbd; border:.32cqw solid #472532;
+  box-shadow:inset 0 0 0 .24cqw #d8904c,inset 0 -.65cqw #692831;
+  letter-spacing:.1cqw; font-size:2.18cqw;
+}
+#actions button[name="parlor"] { height:auto; clip-path:inset(5% 0) }
+#actions button[name="parlor"]:hover,.street-links button:not(:disabled):hover { background:#a34c32 }
+#actions button[name="parlor"]::before { content:"◆"; color:#ffcb63; margin-right:.7cqw; font-size:1.6cqw }
+.street-heading,.street-links { display:flex; align-items:center; justify-content:space-between; gap:.7cqw }
+.street-heading { margin-bottom:.85cqw }
+.street-heading h1 { margin:0; font-size:3.22cqw }
+.street-links button { min-width:12.4cqw; min-height:4.45cqw; padding:.35cqw; font-size:1.86cqw }
+article[data-view="evening"] footer > div:first-child { max-width:32cqw; font-size:1.68cqw }
+article[data-view="evening"] footer small { white-space:nowrap; overflow-x:auto }
+article[data-view="evening"] footer .street-links button { min-height:5.6cqw }
+.street-links button[name="festival"] { background:#9e2530; color:#ffdf88 }
+article[data-view="evening"] footer:has([name="festival"]) .street-links button {
+  min-width:9.7cqw; font-size:1.68cqw; letter-spacing:0;
+}
+article[data-view="evening"] footer:has([name="festival"]) > div:first-child { max-width:29cqw }
+article[data-view="evening"] footer:has([name="festival"]) button.primary { min-width:25cqw; padding-inline:1cqw }
+
+/* 庙会的金边匾额、拜年街坊与四块摊位招牌。 */
+article[data-view="festival"] {
+  width:92cqw; padding:2.6cqw 3cqw 3cqw; line-height:1.25;
+  background:#ffefc8; box-shadow:0 .8cqw #391f23,inset 0 0 0 .5cqw #bd3732,
+    inset 0 0 0 .8cqw #ffd579,inset 0 0 0 1.2cqw #8c2530;
+}
+[data-view="festival"] header { height:5.4cqw; gap:1cqw; padding:0 }
+[data-view="festival"] h1 { font-size:3.6cqw }
+[data-view="festival"] header button { min-width:12cqw; min-height:4.8cqw }
+.fair-plaque {
+  color:#ffe38a; background:#8f2432; padding:.7cqw 1.4cqw;
+  border:.33cqw solid #552633; box-shadow:inset 0 0 0 .22cqw #ffbd59;
+}
+.wellwishers,.fair-stalls { display:grid; gap:.7cqw }
+.wellwishers { grid-template-columns:repeat(7,1fr); margin:1.3cqw 0 .7cqw }
+.wellwishers button {
+  position:relative; padding:.25cqw 0 .6cqw; min-width:0; height:11cqw;
+  font-size:1.65cqw; color:#fff1ce; background:#303253; border-color:#592536;
+  box-shadow:inset 0 -.35cqw #201c39;
+}
+.wellwishers button:not(:disabled):hover,.wellwishers button[aria-pressed=true] {
+  color:#ffdf88; background:#932331; border-color:#602135; box-shadow:inset 0 0 0 .3cqw #ffbc59;
+}
+.wellwishers button[aria-pressed=true]::after { content:none }
+.wellwishers canvas { display:block; width:8.2cqw; margin:0 auto .3cqw }
+.blessing { padding:.7cqw; background:#f6d597; color:#782829; border-block:.2cqw dashed #ac5732 }
+.fair-stalls { grid-template-columns:1fr 1fr; margin-top:1.2cqw; gap:1cqw }
+.fair-stalls button {
+  display:grid; grid-template-columns:11cqw 1fr; grid-template-rows:1fr 1fr;
+  text-align:left; height:10.3cqw; align-items:center; padding:.4cqw 1cqw;
+}
+.fair-stalls canvas { grid-row:span 2; width:8.4cqw; margin:auto }
+.fair-stalls b { font-size:2.46cqw; color:#922333; align-self:end }
+.fair-stalls small { font-size:1.65cqw }
+
+/* 活动保留顶部计分牌和底部红包栏，鼠标热区叠在对应的像素目标上。 */
+[data-kind="festival"] button {
+  min-width:0; min-height:5.1cqw; padding:.4cqw 1.5cqw; font-size:1.9cqw;
+}
+.fair-back,.fair-result { position:absolute; top:7.2cqw; right:2.5cqw }
+.fair-result { display:flex; gap:1cqw }
+[data-kind="festival"]:has([name="answer"]) .fair-back,
+.fair-result[data-activity="lantern_riddles"] { top:26.4cqw; right:3.4cqw }
+.weapons { position:absolute; left:3cqw; top:9cqw; display:grid; gap:1.1cqw }
+.weapons button { width:21cqw; min-height:7.3cqw; font-size:2.2cqw }
+.weapons button.charging,.weapons button[name="firework"]:enabled {
+  background:#bc2232; color:#fff6bc; box-shadow:inset 0 0 0 .35cqw #ffce54,0 .35cqw #562534;
+}
+[data-kind="festival"] .surface span {
+  position:absolute; left:2.5cqw; top:7.6cqw; padding:.65cqw 1.55cqw;
+  background:#932331; border:.3cqw solid #ffc869; color:#fff6cf;
+}
+[data-kind="festival"] [name="light"] span { top:14cqw }
+[data-kind="festival"] .surface:disabled span { background:#3c3249; color:#ebc6a3 }
+[data-kind="festival"] .surface:enabled:hover span { color:#ffdc70 }
+[data-kind="festival"] [name="answer"]:hover { outline:.45cqw solid #ffba41; outline-offset:-.5cqw }
+
+/* 钱庄与茶室使用相同的账页边框。 */
+article[data-view="parlor"] {
+  width:96cqw; height:54.5cqw; padding:1.8cqw 2.4cqw; line-height:1.25;
+  font-variant-numeric:tabular-nums;
+}
+.parlor { display:flex; flex-direction:column; gap:1cqw; height:100% }
+.parlor header { flex:none; height:5.4cqw; padding:0 1cqw; gap:1.4cqw }
+.parlor header h1 { margin-right:auto; font-size:3.18cqw; outline:none }
+.parlor header b { color:#923b28 }
+.parlor button,.parlor button.primary {
+  position:relative; min-width:10cqw; min-height:4.8cqw; padding:.28cqw 1.3cqw;
+  font-size:1.89cqw; border-width:.28cqw; color:#4b2824;
+}
+.parlor button.primary { min-width:13cqw; background:#ffc14c }
+.parlor button:disabled { color:#775b46; background:#e3d4b8 }
+.accounts,.teller,.game-choice,.levels { display:flex; gap:1.25cqw }
+.accounts section {
+  flex:1; background:#fae0ab; color:#794121; border-block:.24cqw solid #c2844e;
+  padding:1cqw; font-size:2.25cqw;
+}
+.accounts b { color:#245351; margin-left:1cqw; font-size:2.9cqw }
+.accounts small { margin-top:.5cqw }
+.teller { justify-content:center; align-items:center; margin-top:.3cqw }
+.teller input {
+  width:14cqw; height:4.8cqw; font:inherit; text-align:center; color:#552c20;
+  background:#fffbeb; border:.27cqw solid #98633d; user-select:text;
+}
+.teller button { min-width:13cqw }
+.bank [role="status"] { min-height:2.3cqw; color:#9a3225; font-size:1.75cqw }
+.journal { overflow:auto; background:#fff9e6; border:.22cqw solid #bd8656; scrollbar-color:#b67044 #f9e7c7 }
+.journal table { margin:0 }
+.journal th { position:sticky; top:0 }
+.journal td { padding:.62cqw; color:#943729 }
+.journal td:not(:nth-child(3)) { color:#563327 }
+.journal td.gain { color:#176151 }
+
+/* 两种玩法和四条底注签，门槛不足仍显示所差现钱。 */
+.lobby { justify-content:space-between }
+.game-choice button,.levels button { flex:1 }
+.game-choice button { height:10.4cqw; font-size:2.5cqw }
+.game-choice button[aria-pressed=true] { background:#255957; color:#fff1cd }
+.game-choice button[aria-pressed=true]:hover { background:#326962 }
+.game-choice button[aria-pressed=true] small { color:#ffdda1 }
+.game-choice i {
+  display:inline-grid; place-content:center; width:7cqw; height:7cqw; float:left;
+  font: bold 2.4cqw SimSun,serif; color:#a43a2e; background:#fffbec;
+  border:.22cqw solid #5e3826; box-shadow:0 .42cqw #ceb67e; margin-left:1cqw;
+}
+.game-choice small,.levels small { margin-top:.45cqw }
+.levels button { height:18.7cqw; font-size:2.15cqw }
+.levels b { display:block; font-size:3.45cqw; margin:.65cqw 0; color:#963626 }
+.levels span { display:block; color:#215c4d; margin-top:1cqw }
+.levels button:disabled :is(b,span) { color:#816046 }
+
+/* 绿呢桌面和街坊像素头像。 */
+.poker,.mahjong,.round-result {
+  flex:1; min-height:0; display:grid; color:#fff3d4; background:#205853;
+  box-shadow:inset 0 0 0 .38cqw #163f41,inset 0 0 0 .57cqw #59846a;
+  border:.45cqw solid #744127; padding:1cqw 1.4cqw;
+}
+.neighbor {
+  display:flex; gap:.65cqw; align-items:center; justify-content:center;
+  font-size:1.56cqw; line-height:1.25; white-space:nowrap;
+}
+.neighbor canvas { width:5.6cqw; margin:0; background:#35736a; border-bottom:.3cqw solid #123f41 }
+.neighbor.thinking canvas { background:#ffc96c }
+.neighbor.thinking { color:#ffdb7e }
+.neighbor span {
+  display:block; margin-top:.35cqw; background:#fff0c9; color:#4d2a22;
+  padding:.35cqw .8cqw; box-shadow:0 .26cqw #0d3936;
+}
+.move-bar {
+  display:flex; align-items:center; justify-content:center; gap:1cqw;
+  min-height:6cqw; padding:.4cqw; color:#fff7d4; background:#123e3f;
+}
+.move-bar b { color:#ffda7c; margin-right:1cqw }
+.poker {
+  width:100%; max-width:100%; min-width:0; overflow:hidden;
+  grid-template-columns:minmax(0,1fr); grid-template-rows:9cqw minmax(0,1fr) 6.2cqw 11.4cqw;
+}
+.opponents { display:grid; align-items:center; grid-template-columns:1fr 23cqw 1fr; font-size:1.75cqw }
+.opponents .neighbor { font-size:1.85cqw }
+.opponents canvas { width:7.4cqw }
+.lead,.round-result { align-content:center }
+.exposed,.poker-hand,.tile-hand,.winning-hand {
+  display:flex; align-items:center; justify-content:center; gap:.25cqw;
+}
+.exposed { margin-top:.5cqw }
+.exposed i,.parlor .poker-hand button,.tile {
+  display:inline-grid; place-content:center; background:#fffbee; min-width:0;
+  border:.19cqw solid #301f20; border-radius:.4cqw; color:#212e3b;
+  box-shadow:0 .33cqw #c4ad81; font-style:normal; font-weight:800;
+}
+.exposed i { width:3.7cqw; height:4.8cqw; font-size:1.92cqw; line-height:1 }
+.exposed i.back-card { background:#a74238; color:#ffd884; box-shadow:inset 0 0 0 .25cqw #ffda95 }
+/* 满手 20 张共占 84.5cqw，重叠部分只覆盖牌边。 */
+.poker-hand { align-self:end; padding-bottom:.6cqw; gap:0 }
+.parlor .poker-hand button {
+  flex:0 0 4.7cqw; height:8.6cqw; padding:0; font-size:2.55cqw; line-height:1.06;
+  transition:transform .08s;
+}
+.poker-hand button + button { margin-left:-.5cqw }
+.poker-hand button span { font-size:2.1cqw }
+.parlor .poker-hand button.red { color:#bc352a }
+.parlor .poker-hand button[aria-pressed=true] {
+  background:#ffda79; transform:translateY(-1.65cqw); z-index:1; box-shadow:0 .4cqw #d0812e;
+}
+.parlor .poker-hand button::after { content:none }
+.parlor .poker-hand button:not(:disabled):hover { background:#ffe49d }
+
+/* 东家在右、西家在左，牌河随最新弃牌滚动，保留全部副露。 */
+.mahjong { grid-template-rows:minmax(0,1fr) 6cqw 8.5cqw; gap:.62cqw }
+.square {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45cqw;
+  grid-template-rows:minmax(0,1fr) 6.2cqw 4.2cqw;
+}
+.seat { display:flex; flex-direction:column; align-items:center; gap:.3cqw; min-height:0 }
+.seat-1,.seat-3 { grid-row:1/3; background:#27605a; padding:.55cqw }
+.seat-1 { grid-column:3 }
+.seat-3 { grid-column:1 }
+.seat-2 { grid-column:2; grid-row:1 }
+.seat-0 { grid-column:1/-1; flex-direction:row; gap:.8cqw; font-size:1.65cqw; white-space:nowrap }
+.compass {
+  grid-column:2; grid-row:2; align-self:center; justify-self:center; background:#163c40;
+  color:#ffd77b; font:700 1.55cqw/1.17 SimSun,serif; padding:.3cqw 2cqw;
+  border-inline:.34cqw solid #c18855;
+}
+.compass b { color:#fff6db; font-family:inherit }
+.melds { display:flex; gap:.35cqw; font-size:1.42cqw; color:#ffdc81 }
+.melds:empty { display:none }
+.river {
+  display:flex; justify-content:center; gap:.25cqw; flex-wrap:wrap; width:100%;
+  overflow:auto; padding-bottom:.32cqw; scrollbar-width:thin; scrollbar-color:#87ae92 transparent;
+}
+.seat-0 .river { max-height:4.15cqw; min-width:0 }
+.tile { width:2.55cqw; height:3.58cqw; font:900 1.52cqw/1.02 SimSun,serif; color:#b52d22 }
+.tile.T { color:#244b8b }
+.tile.S { color:#17684a }
+.tile.marked { background:#ffdb70; border-color:#dd8c27 }
+.parlor .tile-hand button {
+  padding:0; margin:0 .16cqw; min-width:0; background:none; border:0; box-shadow:none;
+}
+.tile-hand .tile,.winning-hand .tile { width:5.25cqw; height:7.1cqw; font-size:3cqw; box-shadow:0 .55cqw #b59560 }
+.tile-hand .marked { transform:translateY(-.52cqw) }
+.tile-hand button:not(:disabled):hover .tile { background:#ffe6a4; transform:translateY(-.5cqw) }
+.round-result { justify-items:center; gap:1.55cqw }
+.round-result h2,.round-result .row { margin:0 }
+.round-result strong { color:#ffdb72; font-size:3.25cqw }
+.round-result button { min-width:18cqw }

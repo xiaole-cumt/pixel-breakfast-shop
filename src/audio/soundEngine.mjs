@@ -7,7 +7,13 @@ const melody=[
   [76,79,0,0,81,0,79,76], [72,0,0,69,72,0,76,0],
   [74,0,69,72,0,74,76,0], [79,0,74,0,0,72,0,0]
 ]
-const step=30/92
+// 贺岁曲用宫、商、角、徵、羽五音，末句留半拍接回鼓点。
+const festivalMelody=[
+  [72,76,79,0,81,79,76,74], [72,0,67,69,72,74,76,0],
+  [79,79,81,84,81,0,79,76], [74,76,74,0,69,72,74,0],
+  [76,0,79,81,84,81,79,0], [81,79,76,74,72,0,67,69],
+  [72,74,76,79,81,84,81,79], [76,74,72,0,67,69,72,0]
+]
 // 将 MIDI 音高 n 转成赫兹。
 function hz(n) { return 440*2**((n-69)/12) }
 
@@ -16,6 +22,7 @@ export class SoundEngine {
   constructor() {
     this.music=true
     this.effects=true
+    this.festival=false
     this.ctx=null
     this.weather=null
     this.weatherSource=null
@@ -51,6 +58,16 @@ export class SoundEngine {
       this.bell=c.currentTime+14+8*Math.random()
     }
     return this.ctx.resume()
+  }
+  // 从首拍切换曲目，解锁前只记选择。on 为是否启用贺岁曲。
+  setFestival(on) {
+    if (typeof on!=='boolean') throw Error('贺岁音乐开关须为布尔值')
+    if (this.festival===on) return
+    this.festival=on
+    if (this.ctx) {
+      this.beat=0
+      this.next=this.ctx.currentTime+0.05
+    }
   }
   // 切换一条总线。key 为 music 或 effects。
   toggle(key) {
@@ -120,9 +137,27 @@ export class SoundEngine {
     this.tone(this.piano,hz(n),t,len+0.38,v,'sine',0.018)
     this.tone(this.piano,hz(n)*2,t,len+0.38,v*0.16,'triangle',0.018)
   }
+  // 排入贺岁拨弦、鼓点和小锣。t 为音频时间，bar 为小节号，beat 为节内八分音符序号。
+  festivalBeat(t,bar,beat) {
+    const note=festivalMelody[bar][beat], out=this.bgm
+    if (note) {
+      this.tone(out,hz(note),t,0.56,0.23,'triangle',0.002)
+      this.tone(out,hz(note)*2,t,0.16,0.085)
+    }
+    if (beat===0 || beat===4 || beat===7) {
+      this.tone(out,[165,82,65],t,0.24,beat===7?0.12:0.28)
+      this.noise(out,t,720,0.065,0.14)
+    }
+    if (beat===2 || beat===6) this.noise(out,t,3600,0.095,0.13)
+    if (beat===0 && bar%2===0) {
+      for (const f of [540,811,1320]) this.tone(out,f,t,0.86,0.055)
+    }
+  }
   // 排入八分音符。t 是音频时间，peak 表示早高峰。
   playBeat(t,peak) {
     const bar=Math.floor(this.beat/8)%8, beat=this.beat%8
+    this.beat++
+    if (this.festival) return this.festivalBeat(t,bar,beat)
     const chord=chords[bar], note=melody[bar][beat]
     if (beat===0 || beat===4) {
       this.tone(this.bgm,hz(chord[0]),t,1.7,0.38,'sine',0.03)
@@ -131,7 +166,6 @@ export class SoundEngine {
     if (note) this.key(note,t,0.29,0.66)
     if (beat%2 || peak) this.noise(this.bgm,t,3800,0.14,peak?0.13:0.07)
     if (beat===2 || beat===6) this.tone(this.bgm,[620,400],t,0.085,0.095,'triangle')
-    this.beat++
   }
   // 短窗口排程，避免累计定时器漂移。seconds 为营业秒数，frying 表示饼铛正在加热，open 为是否营业。
   update(seconds,frying,open) {
@@ -140,7 +174,7 @@ export class SoundEngine {
     this.next=Math.max(now,this.next)
     while (this.next<now+0.12) {
       this.playBeat(this.next,peak)
-      this.next+=step
+      this.next+=30/(this.festival?108:92)
     }
     if (this.peak!==peak) {
       this.peak=peak
@@ -169,6 +203,42 @@ export class SoundEngine {
       for (const [i,f] of notes.entries()) this.tone(out,f,t+delay+i*gap,len,v)
     }
     switch (kind) {
+      case 'firecracker':
+        for (const d of [0,0.052,0.135]) {
+          this.noise(out,t+d,3800,0.058,0.62)
+          this.tone(out,[530,130],t+d,0.075,0.24,'triangle',0.001)
+        }
+        return
+      case 'firework':
+        this.tone(out,[480,1120,2450],t,0.42,0.2,'sine',0.3)
+        this.tone(out,[175,58,43],t+0.42,0.62,0.46)
+        this.noise(out,t+0.42,980,0.36,0.6)
+        for (let i=0;i<7;i++) this.noise(out,t+0.51+i*0.046,5200-i*390,0.12,0.24)
+        return
+      case 'gong':
+        this.noise(out,t,1500,0.12,0.35)
+        for (const f of [217,323,454,711,1021])
+          this.tone(out,[f*1.06,f,f],t,2.4,0.19,'sine',0.012)
+        return
+      case 'cardPlay':
+        this.noise(out,t,3900,0.075,0.33)
+        return this.noise(out,t+0.045,820,0.065,0.52)
+      case 'bomb':
+        this.tone(out,[136,48,34],t,0.78,0.62,'triangle')
+        this.noise(out,t,420,0.41,0.58)
+        return run([660,990,1320,1980],0.055,0.23,0.2,0.09)
+      case 'mahjongTile':
+        for (const d of [0,0.043]) {
+          this.tone(out,1540,t+d,0.083,0.29,'triangle',0.001)
+          this.tone(out,3110,t+d,0.115,0.16)
+        }
+        return
+      case 'riddleWin':
+        run([hz(76),hz(81)],0.18,0.94,0.27)
+        return run([hz(76)*2.7,hz(81)*2.7],0.18,0.35,0.1)
+      case 'pitchHit':
+        this.noise(out,t,750,0.054,0.37)
+        return run([1060,1680,2730],0,0.73,0.18,0.015)
       case 'shutterPull':
         this.noise(out,t,3100,0.09,0.27,1.5)
         return this.tone(out,[860,1530],t+0.014,0.105,0.16,'triangle')

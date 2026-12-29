@@ -4,6 +4,10 @@ import {cards, choices} from './core/events.mjs'
 import {goods, preview, price, recipe, regulars, regularTicket, stations} from './core/market.mjs'
 import {groups} from './core/orders.mjs'
 import {clock, signed} from './core/format.mjs'
+import {validateFinance, walletCash} from './core/finance.mjs'
+import {validateFestival, createFestivalGame, advanceFestival, festivalInput} from './core/festival.mjs'
+import {festivalTitles, showFestival, greet, festivalControls, updateFestival, festivalKey} from './render/festivalView.mjs'
+import {createParlor} from './render/parlorView.mjs'
 import {stories, trophies, visitors} from './core/cameos.mjs'
 import {introActs, sleepDuration} from './render/cutscenes.mjs'
 import {controls, height, width} from './render/layout.mjs'
@@ -22,13 +26,29 @@ const overlay=element('#overlay'), article=element('#overlay article')
 const saveKey='pixel-breakfast-shop:v0.2'
 // 首日尚无可导出的晨前计划，单独记录是否看过序章。
 const introKey=saveKey+':introSeen'
+const firstAccount=saveKey+':firstAccount'
+const firstFestival=saveKey+':firstFestival'
 const saved=localStorage.getItem(saveKey)
 const game=saved===null?newShopGame():restoreGame(saved)
-if (saved===null) game.cameos.introSeen=localStorage.getItem(introKey)==='true'
+if (saved===null) {
+  game.cameos.introSeen=localStorage.getItem(introKey)==='true'
+  const account=localStorage.getItem(firstAccount)
+  if (account!==null) {
+    game.finance=JSON.parse(account)
+    validateFinance(game.finance,1)
+  }
+  const festival=localStorage.getItem(firstFestival)
+  if (festival!==null) {
+    game.festival=JSON.parse(festival)
+    validateFestival(game.festival,1)
+  }
+}
 const sound=new SoundEngine(), draw=createRenderer(scene)
+sound.setFestival(game.festival.enabled)
 const buttons=new Map()
 const lifetime={flip:0.18, steamSplash:0.5, lack:0.35, collect:0.5, serve:0.4, leave:0.4}
 let lined=false
+let parlor=null
 let gallery=false, sequence=null
 let effects=[], currentView='', elapsed=0, lastTime=0, titleFrame=-1
 
@@ -36,6 +56,36 @@ let effects=[], currentView='', elapsed=0, lastTime=0, titleFrame=-1
 function newShopGame() {
   const [seed]=crypto.getRandomValues(new Uint32Array(1))
   return createGame(seed)
+}
+
+// 生成街坊入口，只在过大年时加挂庙会招牌。无参数。
+function streetLinks() {
+  const fair=game.festival.enabled?'<button name="festival">新春庙会</button>':''
+  return `<div class="street-links"><button name="parlor" value="lobby">老街茶室</button>
+    <button name="parlor" value="bank">老街钱庄</button>${fair}</div>`
+}
+
+// 即时保存账户和新春进度，沿用已确认的晨前店面，避免写入营业中的锅位或采购草稿。无参数。
+function saveAccount() {
+  if (game.day===1) {
+    validateFestival(game.festival,1)
+    localStorage.setItem(firstAccount,JSON.stringify(game.finance))
+    localStorage.setItem(firstFestival,JSON.stringify(game.festival))
+    return
+  }
+  const morning=restoreGame(localStorage.getItem(saveKey))
+  if (morning.day!==game.day) throw Error('钱庄与晨前存档日期不一致')
+  morning.finance=game.finance
+  morning.festival=game.festival
+  localStorage.setItem(saveKey,exportSave(morning))
+}
+
+// 关闭街坊弹层，恢复来时的页面、摊位和入口焦点。无参数。
+function leaveParlor() {
+  const entry=parlor.entry
+  parlor=null
+  present(performance.now())
+  shop.querySelector(`[name="parlor"][value="${entry}"]`).focus({preventScroll:true})
 }
 
 const choiceNames={steady:'稳妥',bold:'趁势',heart:'还人情'}
@@ -145,7 +195,7 @@ function preparation() {
     ${note}${equipment}${blue}
     <div class="row prep">${batches}</div>
     <p>${extra}</p>
-    <small>${day===1?'点工位制作，熟了点收餐，再点金边小票交付。':'已存至今晨 · 余额 '+game.pages.at(-1).balance+' 文'+(shop.milkSale?' · 首批豆浆省 1 文':'')}</small>
+    <small>${day===1?'点工位制作，熟了点收餐，再点金边小票交付。':'已存至今晨 · 现钱 '+walletCash(game)+' 文'+(shop.milkSale?' · 首批豆浆省 1 文':'')}</small>
     <div class="row"><button class="primary" name="open">开门营业</button><button name="gallery">奇遇图鉴</button>
       ${day>=2?'<button name="restart">重新开店</button>':''}</div>`
 }
@@ -160,7 +210,7 @@ function pausePage() {
     rows+=`<tr><td>${icon(id)}${r.name}</td><td>${id==='J'?'排包 → ':''}${durations(game,id).join(' 秒 → '+turn+' → ')} 秒 → ${finish}</td>
       <td>${r.yield}</td><td>${r.cost}</td><td>${r.price}</td></tr>`
   }
-  return `<h1 id="heading">暂停 · 早点配方</h1>
+  return `<div class="street-heading"><h1 id="heading">暂停 · 早点配方</h1>${streetLinks()}</div>
     <small>第${game.day}天　${clock(game.tick/hz)}　客人和炉火都在等你</small>
     <table class="recipes"><thead><tr><th>早点</th><th>工序</th><th>每批</th><th>批成本</th><th>单价</th></tr></thead>
     <tbody>${rows}</tbody></table>
@@ -203,10 +253,10 @@ function ledger() {
     if (b) details+=`<p class="note blue">${b.name} · ${b.status==='delivered'?'已交付':'失约，下次停询'}　
       预制 ${b.prepared.length} 份 · 另售同款 ${b.diverted.length} 份 · 缺 ${b.lack.length} 份</p>`
   }
-  return `<h1 id="heading">第${p.day}天 · 收摊账本</h1>
+  return `<div class="street-heading"><h1 id="heading">第${p.day}天 · 收摊账本</h1>${streetLinks()}</div>
     <p>送达 ${p.served} 单　离开 ${p.left} 单${p.day>=3?'　维护 '+p.upkeep+' 文　人情 +'+p.earned:''}</p>
     <div class="totals"><span>营业额<b>${p.income}</b></span><span>食材费<b>${p.cost}</b></span>
-      <span>净收入<b>${signed(p.net)}</b></span><span>余额<b>${p.balance}</b></span></div>
+      <span>净收入<b>${signed(p.net)}</b></span><span>账面余额<b>${p.balance}</b></span><span>现钱<b>${walletCash(game)}</b></span></div>
     ${details}${missNote(game.firstMiss)}
     <small>昨日结余 ${p.opening} 文　·　灶上未收 ${p.pending} 批已计费　·　以下余货收摊清空</small>
     <div class="stock">${stock}</div>
@@ -237,14 +287,14 @@ function story() {
 
 // 列出首日升级选项，负余额时仍可不买设备。无参数。
 function equipmentShop() {
-  const {balance}=game.pages[0]
+  const balance=walletCash(game)
   let options=''
   for (const [id,u] of Object.entries(upgrades)) {
     const short=u.cost>0 && balance<u.cost
     options+=`<button name="buy" value="${id}" ${short?'disabled':''}>
       <b>${u.name}</b><span>${u.effect}</span><span>${u.cost} 文${short?' · 不足':''}</span></button>`
   }
-  return `<h1 id="heading">添置设备</h1><p>账上还有 <strong>${balance}</strong> 文，明早用哪件？</p>
+  return `<h1 id="heading">添置设备</h1><p>现钱还有 <strong>${balance}</strong> 文，明早用哪件？</p>
     <div class="upgrades">${options}</div><p><small>任选一项进入第二天，余额随账本结转。</small></p>`
 }
 
@@ -384,7 +434,8 @@ function newsStall() {
 
 // 汇总各摊位的草稿和买后余额，不结账。无参数。
 function evening() {
-  const {shop,spent,balance,affordable,cart,offer:source,event,purchases}=preview(game)
+  const {shop,spent,cart,offer:source,event,purchases}=preview(game)
+  const cash=walletCash(game), balance=cash-spent, affordable=spent===0 || balance>=0
   const special=event.eventId!=='plain', pending=special && event.choice===null
   const tag=game.sale==='milk'?'明早首批豆浆省 1 文':
     goods[game.sale].name+' '+goods[game.sale].cost+' → '+price(game.sale,game.sale)+' 文'
@@ -406,8 +457,9 @@ function evening() {
   return `<header><h1 id="heading">第${game.day}晚 · 许姨的早市</h1>
     ${plain}<em>红签　${tag}</em><b>人情 ${shop.hearts}</b></header>
     <nav>${tabs}</nav><section class="stall">${body}</section>
-    <footer><div aria-live="polite">现有 ${game.pages.at(-1).balance} − 花费 ${spent} ＝
+    <footer><div aria-live="polite">现钱 ${cash} − 花费 ${spent} ＝
       <strong>买后 ${balance} 文</strong><small>${items.length?items.join('、'):'今晚不添置'}${affordable?'':' · 余额不足'}</small></div>
+      ${streetLinks()}
       <button name="confirm" class="primary" ${affordable && !pending?'':'disabled'}>${pending?'请先选定巷口消息':'定好了，明早开门'}</button></footer>`
 }
 
@@ -534,7 +586,7 @@ function showPage() {
   if (currentView!==view || view==='evening') {
     const focused=document.activeElement
     const keep=view==='evening' && currentView===view && article.contains(focused) && focused.matches('button')
-    if (view==='evening' && currentView!==view) stall=game.tomorrow.eventId==='plain'?'front':'news'
+    if (view==='evening' && !['evening','parlor','festival'].includes(currentView)) stall=game.tomorrow.eventId==='plain'?'front':'news'
     currentView=view
     article.dataset.view=view
     overlay.hidden=view==='title' || view==='open'
@@ -566,7 +618,7 @@ function makeButton(item) {
   Object.assign(button.style,{left:x/width*100+'%',top:y/height*100+'%',
     width:w/width*100+'%',height:h/height*100+'%'})
   button.name=item.action
-  if (item.action==='gallery') button.textContent=item.label
+  if (item.action==='gallery' || item.action==='parlor') button.textContent=item.label
   if (item.arg!==undefined) button.value=item.arg
   actions.append(button)
   return button
@@ -574,7 +626,7 @@ function makeButton(item) {
 
 // 只增删发生变化的热区，避免在按下与抬起之间替换同一张票的按钮。无参数。
 function syncButtons() {
-  actions.inert=gallery || sequence!==null
+  actions.inert=gallery || sequence!==null || parlor!==null
   if (actions.inert) return
   const active=new Set()
   for (const item of controls(game,sound,lined)) {
@@ -585,6 +637,7 @@ function syncButtons() {
     if (button.getAttribute('aria-label')!==item.label) {
       button.setAttribute('aria-label',item.label)
       if (item.action==='toggle') button.setAttribute('aria-pressed',String(sound[item.arg]))
+      if (item.action==='toggleFestival') button.setAttribute('aria-pressed',String(game.festival.enabled))
     }
     if (item.action==='liner') button.setAttribute('aria-pressed',String(lined))
   }
@@ -651,6 +704,62 @@ function leaveStage() {
   sequence=null
   delete article.dataset.kind
   present(performance.now())
+}
+
+// 打开庙会或从活动返回摊位，未完成的局不发红包。无参数。
+function enterFestival() {
+  if (!game.festival.enabled) throw Error('过大年已关闭，无法进入庙会')
+  const last=sequence?.game.kind
+  sequence=null
+  delete article.dataset.kind
+  currentView=article.dataset.view='festival'
+  actions.inert=true
+  overlay.hidden=false
+  showFestival(article,game,last)
+  draw(game,sound,effects,performance.now(),lined)
+}
+
+// 恢复来时的账页、早市摊签或标题，并将焦点交还入口。无参数。
+function leaveFestival() {
+  present(performance.now())
+  shop.querySelector('[name="festival"]').focus({preventScroll:true})
+}
+
+// 用独立种子开局，不消耗店铺的事件种子。kind 为活动编号。
+function startFestival(kind) {
+  if (!game.festival.enabled) throw Error('过大年已关闭，无法开局')
+  const [seed]=crypto.getRandomValues(new Uint32Array(1))
+  const m=createFestivalGame(kind,seed)
+  stage({kind:'festival',game:m},festivalTitles[kind],festivalControls(m))
+  updateFestival(article,m)
+}
+
+// 同步本次动作或落箭的音效，在首次到达终局时记账。m 为本局，cue 为核心返回的音效名或空值。
+function syncFestival(m,cue) {
+  if (cue!==null) sound.cue(cue)
+  if (m.phase==='done') {
+    act(game,'settleFestival',m)
+    saveAccount()
+  }
+  updateFestival(article,m)
+}
+
+// 按独立的 60 Hz 时钟推进到输入或绘制时刻，灯谜不计时。now 为单调时钟毫秒数。
+function stepFestival(now) {
+  const m=sequence.game
+  if (m.settled || sequence.frozen || m.kind==='lantern_riddles') return
+  const frames=Math.floor((now-sequence.start)*hz/1000)-m.tick
+  if (frames>0) syncFestival(m,advanceFestival(m,frames))
+}
+
+// 先检查截止帧，再处理仍有效的控件。name 为活动动作，value 为题目选项或重玩编号。
+function festivalClick(name,value) {
+  if (name==='startFestival') return startFestival(value)
+  if (name==='festival') return enterFestival()
+  const m=sequence.game
+  stepFestival(performance.now())
+  if (m.settled || sequence.frozen) return
+  syncFestival(m,festivalInput(m,name,name==='answer'?Number(value):undefined))
 }
 
 // 开始一幕返乡故事，沿用画布上的幕名和进度刻度。index 为从零开始的幕号。
@@ -830,6 +939,11 @@ function miniAction(action,arg) {
 
 // 推进过场画面与音效。now 为本次绘制的单调时钟毫秒数。
 function animateStage(now) {
+  if (sequence.kind==='festival') {
+    stepFestival(now)
+    draw(game,sound,effects,sequence.frozen ?? now,lined,sequence)
+    return
+  }
   sequence.ms=now-sequence.start
   if (sequence.kind==='shutter' && sequence.lift) {
     const {from,time}=sequence.lift
@@ -852,6 +966,21 @@ function animateStage(now) {
 // 先结算输入时刻的工序与客流，再交给状态机处理。action 为指令，arg 为指令参数。
 function dispatch(action,arg) {
   const now=performance.now()
+  if (parlor) return parlor.click(action,arg)
+  if (currentView==='festival') {
+    if (action==='leaveFestival') return leaveFestival()
+    if (action==='greet') return greet(article,arg)
+    if (action==='startFestival') return startFestival(arg)
+    throw Error('未知庙会入口 '+action)
+  }
+  if (action==='festival') return enterFestival()
+  if (action==='parlor') {
+    currentView=article.dataset.view='parlor'
+    overlay.hidden=false
+    parlor=createParlor(game,article,arg,sound,saveAccount,leaveParlor)
+    syncButtons()
+    return
+  }
   if (running() && step(now)) {
     // 指针抬起时若已过询价或取餐截止帧，原按钮随订单一起失效。
     const expired=(action==='accept' || action==='decline') && game.delivery?.status==='declined'
@@ -869,6 +998,11 @@ function dispatch(action,arg) {
   if (action==='replayCameo') return startCameo(arg)
   if (action==='gallery' || action==='back') gallery=action==='gallery'
   else if (action==='toggle') sound.toggle(arg)
+  else if (action==='toggleFestival') {
+    act(game,action)
+    sound.setFestival(game.festival.enabled)
+    saveAccount()
+  }
   else if (action==='liner') {
     if (game.delivery?.status!=='accepted' || !game.shop.liner) throw Error('当前不能选内衬')
     lined=!lined
@@ -878,15 +1012,22 @@ function dispatch(action,arg) {
     if (!window.confirm('重新开店会清除本店存档，回到第一天。确定重新开店吗？')) return
     const fresh=newShopGame()
     localStorage.removeItem(saveKey)
+    localStorage.removeItem(firstAccount)
+    localStorage.removeItem(firstFestival)
     localStorage.removeItem(introKey)
     Object.assign(game,fresh)
+    sound.setFestival(game.festival.enabled)
   } else if (game.screen==='evening' && action==='stall') {
     if (!Object.hasOwn(stalls,arg)) throw Error('未知早市摊位 '+arg)
     stall=arg
   } else if (game.screen==='evening' && action==='plan') plan(arg)
   else {
     act(game,action,arg)
-    if (game.screen==='prep' && game.day>=2) localStorage.setItem(saveKey,exportSave(game))
+    if (game.screen==='prep' && game.day>=2) {
+      localStorage.setItem(saveKey,exportSave(game))
+      localStorage.removeItem(firstAccount)
+      localStorage.removeItem(firstFestival)
+    }
     if (action==='buy' || action==='confirm') return sleep()
   }
   if (action==='resume') lastTime=now
@@ -895,6 +1036,7 @@ function dispatch(action,arg) {
 
 // 分派过场按钮，拖动结束产生的点击不再额外抬门。name 为按钮名，value 为其字符串参数。
 function stageClick(name,value) {
+  if (sequence.kind==='festival') return festivalClick(name,value)
   switch (name) {
     case 'advanceIntro': return advanceIntro(false)
     case 'skipIntro': return advanceIntro(true)
@@ -954,6 +1096,15 @@ function release(event) {
 // 处理空格、方向键与数字键，阻止长按重复触发蓄力和翻页。event 为键盘按下事件。
 function keyDown(event) {
   if (event.altKey || event.ctrlKey || event.metaKey) return
+  if (currentView==='festival' || sequence?.kind==='festival') {
+    if (event.key==='Escape' && !event.repeat) return sequence?enterFestival():leaveFestival()
+    if (sequence) festivalKey(article,event)
+    return
+  }
+  if (parlor) {
+    if (event.key==='Escape' && !event.repeat) parlor.click('leave')
+    return
+  }
   if (!sequence) {
     if (gallery && event.key==='Escape') dispatch('back')
     return
@@ -1027,6 +1178,7 @@ async function click(event) {
 
 // 切出窗口时冻结营业，回到页面后由玩家主动继续。无参数。
 function pause() {
+  if (sequence?.kind==='festival' && !sequence.frozen) sequence.frozen=performance.now()
   if (sequence?.mode==='play' && !sequence.frozen) {
     sequence.frozen=performance.now()
     sequence.pointer=null
