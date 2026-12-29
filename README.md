@@ -2,7 +2,7 @@
 
 一款温暖的中式市井像素经营游戏。清晨拉开卷帘门，在蒸笼、饼铛和豆浆锅之间照看四款早点。第一天记住街坊的口味，第二天试着在他进门前装好早饭。
 
-**当前版本为 v1.1.0**（零外部依赖纯原生 Web 实现，含老街装潢铺 12 款 DIY 像素换装与 6 条今日特供黑板标语、四页「老街手账」每日红竹求签 / 480×270 像素战绩名片 PNG 导出与微信口令 / 十人街坊人物志、60 秒深夜宵夜摊与甜咸豆腐脑大战、手机触屏适配、五步聚光灯新手引导、首日大古打怪兽高光前置、出餐热乎连击与撸三花猫小费、12 项老街荣誉墙与 5 档随身音乐盒、过大年年味版本与四大新春庙会、常驻老街金融钱庄与斗地主/麻将棋牌茶室、四幕返乡序章与小新/蓝胖子/大古原味奇遇）。
+**当前版本为 v1.2.0**（零外部依赖纯原生 Web 实现，含 60 秒老街厨王争霸赛 / FEVER 沸腾双倍分与 Top-5 高分挑战榜、老街装潢铺 12 款 DIY 像素换装与 6 条今日特供黑板标语、四页「老街手账」每日红竹求签 / 480×270 像素战绩名片 PNG 导出与微信口令 / 十人街坊人物志、60 秒深夜宵夜摊与甜咸豆腐脑大战、手机触屏适配、五步聚光灯新手引导、首日大古打怪兽高光前置、出餐热乎连击与撸三花猫小费、12 项老街荣誉墙与 5 档随身音乐盒、过大年年味版本与四大新春庙会、常驻老街金融钱庄与斗地主/麻将棋牌茶室、四幕返乡序章与小新/蓝胖子/大古原味奇遇）。
 
 ## 快速游玩与测试
 
@@ -10,15 +10,15 @@
 # 本地启动（默认 http://127.0.0.1:4173/）
 node serve.mjs
 
-# 运行全部 105 项核心与扩展单元测试
-node --test tests/core.test.mjs tests/v02.test.mjs tests/v03.test.mjs tests/v04.test.mjs tests/v05.test.mjs tests/v06_parlor.test.mjs tests/v06_festival.test.mjs tests/v08.test.mjs tests/v09.test.mjs tests/v10.test.mjs tests/v11.test.mjs
+# 运行全部 116 项核心与扩展单元测试
+node --test tests/core.test.mjs tests/v02.test.mjs tests/v03.test.mjs tests/v04.test.mjs tests/v05.test.mjs tests/v06_parlor.test.mjs tests/v06_festival.test.mjs tests/v08.test.mjs tests/v09.test.mjs tests/v10.test.mjs tests/v11.test.mjs tests/v12.test.mjs
 ```
 
-> 本仓库已配置 `.github/workflows/deploy-pages.yml`：推送至 `main` 分支并在 GitHub 仓库 `Settings → Pages` 将 Source 选为 **GitHub Actions**，即可自动跑通 105 项测试并发布为永久在线链接分享给朋友游玩。
+> 本仓库已配置 `.github/workflows/deploy-pages.yml`：推送至 `main` 分支并在 GitHub 仓库 `Settings → Pages` 将 Source 选为 **GitHub Actions**，即可自动跑通 116 项测试并发布为永久在线链接分享给朋友游玩。
 
 ## 文档导航
 
-- [更新日志（CHANGELOG）](./CHANGELOG.md) 记录 v0.1.0 至 v1.1.0 的演进历程。
+- [更新日志（CHANGELOG）](./CHANGELOG.md) 记录 v0.1.0 至 v1.2.0 的演进历程。
 
 - [《晨光早点铺》游戏企划书](./GAME_DESIGN_DOC.md) 记录前两天的玩法与数值，下表按章节索引。
 - [《晨光早点铺》扩展设计](./EXPANSION_DESIGN.md) 从第三天接着开店。第 2–7 节介绍早市商店、厨具、扩店、外卖、预约和随机事件，第 8–11 节给出排单实例、七日账本、数据字段与 v0.2–v0.4 开发切片。

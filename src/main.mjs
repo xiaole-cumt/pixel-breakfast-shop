@@ -10,11 +10,12 @@ import {validateSocial} from './core/social.mjs'
 import {validateDecor} from './core/decor.mjs'
 import {validateFestival, createFestivalGame, advanceFestival, festivalInput} from './core/festival.mjs'
 import {createNightMarket, advanceNight, nightAction, settleNightMarket} from './core/nightMarket.mjs'
+import {advanceRush, buildRushShareText, createRush, rushAction, rushRank, validateRush} from './core/rush.mjs'
 import {festivalTitles, showFestival, greet, festivalControls, updateFestival, festivalKey} from './render/festivalView.mjs'
 import {createParlor} from './render/parlorView.mjs'
 import {stories, trophies, visitors, createMiniGame} from './core/cameos.mjs'
 import {introActs, sleepDuration} from './render/cutscenes.mjs'
-import {controls, nightControls, height, width, catArea} from './render/layout.mjs'
+import {controls, nightControls, rushControls, rushKeys, height, width, catArea} from './render/layout.mjs'
 import {createRenderer, illustration, renderHonor} from './render/renderer.mjs'
 import {honorsLabel, honorsButton, honorsPage, honorsAction} from './render/honorsView.mjs'
 import {decorButton, decorPage, decorAction, paintDecor} from './render/decorView.mjs'
@@ -39,6 +40,7 @@ const firstFestival=saveKey+':firstFestival'
 const firstHonors=saveKey+':firstHonors'
 const firstSocial=saveKey+':firstSocial'
 const firstDecor=saveKey+':firstDecor'
+const firstRush=saveKey+':firstRush'
 const guidedKey='pixel-breakfast-shop:guided'
 const saved=localStorage.getItem(saveKey)
 const game=saved===null?newShopGame():restoreGame(saved)
@@ -69,6 +71,11 @@ if (saved===null) {
     game.decor=JSON.parse(decor)
     validateDecor(game.decor,1)
   }
+  const rush=localStorage.getItem(firstRush)
+  if (rush!==null) {
+    game.rush=JSON.parse(rush)
+    validateRush(game.rush,1)
+  }
   syncHonors(game,false)
 }
 const feedback={tutorial:createTutorial(saved!==null || localStorage.getItem(guidedKey)==='true'),juice:createJuice()}
@@ -95,26 +102,28 @@ function newShopGame() {
   return createGame(seed)
 }
 
-// 生成街坊入口，营业暂停时不挂夜市招牌。无参数。
+// 生成街坊入口，营业暂停时不挂夜市与厨王赛招牌。无参数。
 function streetLinks() {
   const fair=game.festival.enabled?'<button name="festival">新春庙会</button>':''
-  const night=game.paused?'':'<button name="night">🌙 深夜宵夜</button>'
+  const games=game.paused?'':'<button name="night">🌙 深夜宵夜</button><button name="rush">🔥 厨王赛</button>'
   return `<div class="street-links"><button name="parlor" value="lobby">老街茶室</button>
-    <button name="parlor" value="bank">老街钱庄</button>${night}${fair}</div>`
+    <button name="parlor" value="bank">老街钱庄</button>${games}${fair}</div>`
 }
 
-// 同步账户、装潢、荣誉、求签和新春进度，保留晨前店面，不写入营业中的锅位或采购草稿。无参数。
+// 同步账户、装潢、荣誉、求签、厨王榜和新春进度，保留晨前店面，不写入锅位或采购草稿。无参数。
 function saveAccount() {
   if (game.day===1) {
     validateFestival(game.festival,1)
     validateHonors(game.honors,1)
     validateSocial(game.social,1)
     validateDecor(game.decor,1)
+    validateRush(game.rush,1)
     localStorage.setItem(firstAccount,JSON.stringify(game.finance))
     localStorage.setItem(firstFestival,JSON.stringify(game.festival))
     localStorage.setItem(firstHonors,JSON.stringify(game.honors))
     localStorage.setItem(firstSocial,JSON.stringify(game.social))
     localStorage.setItem(firstDecor,JSON.stringify(game.decor))
+    localStorage.setItem(firstRush,JSON.stringify(game.rush))
     return
   }
   const morning=restoreGame(localStorage.getItem(saveKey))
@@ -124,12 +133,13 @@ function saveAccount() {
   morning.honors=game.honors
   morning.social=game.social
   morning.decor=game.decor
+  morning.rush=game.rush
   localStorage.setItem(saveKey,exportSave(morning))
 }
 
 // 重新开店或转入正式晨前存档后清理首日记录。无参数。
 function clearFirstDay() {
-  for (const key of [firstAccount,firstFestival,firstHonors,firstSocial,firstDecor]) localStorage.removeItem(key)
+  for (const key of [firstAccount,firstFestival,firstHonors,firstSocial,firstDecor,firstRush]) localStorage.removeItem(key)
 }
 
 // 关闭街坊弹层，恢复来时的页面、摊位和入口焦点。无参数。
@@ -673,7 +683,7 @@ function showPage() {
     const focused=document.activeElement
     const keep=currentView===view && article.contains(focused) && focused.matches('button')
     const scroll=decorOpen && currentView===view?article.querySelector('.decor-body').scrollTop:0
-    if (view==='evening' && !['evening','parlor','festival','night'].includes(currentView)) stall=game.tomorrow.eventId==='plain'?'front':'news'
+    if (view==='evening' && !['evening','parlor','festival','night','rush'].includes(currentView)) stall=game.tomorrow.eventId==='plain'?'front':'news'
     currentView=view
     article.dataset.view=view
     overlay.hidden=view==='title' || view==='open'
@@ -717,27 +727,17 @@ function makeButton(item) {
   Object.assign(button.style,{left:x/width*100+'%',top:y/height*100+'%',
     width:w/width*100+'%',height:h/height*100+'%'})
   button.name=item.action
-  if (['gallery','parlor','skipTutorial','night'].includes(item.action)) button.textContent=item.label
+  if (['gallery','parlor','skipTutorial','night','rush'].includes(item.action)) button.textContent=item.label
   if (item.arg!==undefined) button.value=item.arg
   return button
 }
 
-// 在图鉴和钱庄之间加装潢铺，五块招牌止于三花猫左边。list 为标题页本帧热区。
-function arrangeTitleLinks(list) {
-  const links=[]
-  for (const item of list) {
-    if (item.action==='parlor' && item.arg==='bank') {
-      const decor={action:'decor',label:'装潢铺'}
-      list.splice(list.indexOf(item),0,decor)
-      break
-    }
-  }
-  for (const item of list) if (['parlor','gallery','decor','honors'].includes(item.action)) links.push(item)
-  for (const [i,item] of links.entries()) item.rect=[4+74*i,190,70,32]
-}
-
-// 根据当前页面启停热区，夜摊使用独立票夹且不推进白天教学。无参数。
+// 根据当前页面启停热区，厨王赛和夜摊使用独立票夹且不推进白天教学。无参数。
 function syncButtons() {
+  if (sequence?.kind==='rush') {
+    actions.inert=sequence.game.phase==='done'
+    return updateButtons(rushControls(sequence.game))
+  }
   if (sequence?.kind==='night') {
     actions.inert=sequence.market.phase==='done'
     return updateButtons(nightControls(sequence.market))
@@ -747,9 +747,7 @@ function syncButtons() {
   const previous=feedback.tutorial.step
   const guide=advanceTutorial(game,feedback.tutorial)
   if (previous!=='done' && feedback.tutorial.step==='done') localStorage.setItem(guidedKey,'true')
-  const list=controls(game,sound,lined,guide)
-  if (game.screen==='title') arrangeTitleLinks(list)
-  updateButtons(list)
+  updateButtons(controls(game,sound,lined,guide))
 }
 
 // 只增删发生变化的热区，避免按下与抬起之间替换同一张票。list 为本帧的按钮描述列表。
@@ -883,6 +881,107 @@ function leaveStage() {
   sequence=null
   delete article.dataset.kind
   present(performance.now())
+}
+
+// 按核心结算顺序列出本店前五名。rush 为已校验的店铺战绩。
+function rushBoard(rush) {
+  let rows=''
+  for (const [i,row] of rush.board.entries()) {
+    rows+=`<tr><td>${i+1}</td><td>${rushRank(row.score).name}</td><td>${row.score}</td>
+      <td>${row.served}</td><td>${row.maxCombo}</td></tr>`
+  }
+  return `<section class="rush-board"><h2>本店厨王榜 · TOP 5</h2>
+    <table><thead><tr><th>名次</th><th>段位</th><th>得分</th><th>送达</th><th>连击</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="5">尚无战绩，等你来夺榜！</td></tr>'}</tbody></table>
+    <small>共 ${rush.plays} 局 · 最高 ${rush.bestScore} 分 · 最长 ${rush.bestCombo} 连击</small></section>`
+}
+
+// 开赛前展示规则，收锣后展示本局战报。result 为核心结算结果，赛前为空。
+function showRush(result=null) {
+  const card=result?`<section class="rush-result">
+    <h2>🏅 ${result.rank.name}</h2>
+    <strong>${result.score} 分</strong>${result.isNewBest?'<em>刷新纪录</em>':''}
+    <p>送达 ${result.served} 单 · 最高 ${result.maxCombo} 连击</p>
+    <b>钱庄奖金 ＋${result.prize} 文</b></section>`:
+    `<section class="rush-rules"><h2>60 秒 · 四灶抢单</h2>
+    <p>开局每样有 1 份。点金边评委席交付，耐心剩一半以上多得 50 分。</p>
+    <p>点灶台或按 1–4 开做、翻面或抖筷、收餐。按 Esc 提前收锣。</p>
+    <p>每 5 连击点燃 8 秒 FEVER，加热和得分翻倍。评委超时就断连熄火。</p></section>`
+  currentView=article.dataset.view='rush'
+  actions.inert=true
+  overlay.hidden=false
+  article.innerHTML=`<h1 id="heading">🔥 老街厨王争霸赛</h1>
+    <div class="rush-panels">${card}${rushBoard(game.rush)}</div>
+    <div class="row"><button class="primary" name="startRush">${result?'再来一局':'敲锣开赛'}</button>
+      ${result?'<button name="copyRush">复制挑战口令</button>':''}
+      <button name="leaveRush">返回</button></div>
+    <small role="status">${result?'复制口令，去微信邀请好友挑战。':'不消耗营业天数，奖金直接存入钱庄。'}</small>`
+  article.scrollTop=0
+  article.querySelector('[name="startRush"]').focus({preventScroll:true})
+}
+
+// 在点击手势内写入微信口令，回执仅更新原战报。result 为本局结算结果。
+async function copyRush(result) {
+  const status=article.querySelector('[role="status"]')
+  if (!navigator.clipboard?.writeText) {
+    status.textContent='剪贴板不可用，请通过 HTTPS 或本机地址打开游戏。'
+    return
+  }
+  status.textContent='正在复制挑战口令…'
+  try {
+    await navigator.clipboard.writeText(buildRushShareText(result))
+    status.textContent='挑战口令已复制，去微信粘贴吧！'
+  } catch (error) {
+    status.textContent=error.name==='NotAllowedError'?'复制被拒绝，请允许浏览器写入剪贴板。':'复制失败，'+error.message
+    if (error.name!=='NotAllowedError') throw error
+  }
+}
+
+// 用独立种子和时钟开赛，第零帧即播放锣声并挂上热区。无参数。
+function startRush() {
+  const [seed]=crypto.getRandomValues(new Uint32Array(1))
+  const now=performance.now()
+  sequence={kind:'rush',game:createRush(seed),start:now,notice:[],result:null}
+  overlay.hidden=true
+  article.replaceChildren()
+  stepRush(now)
+  actions.querySelector('[name="cook"]').focus({preventScroll:true})
+}
+
+// 按 60 Hz 补足整帧再受理输入，补位后的新票不能承接旧点击。now 为毫秒时钟，action 为可选指令，arg 为灶台或席号。
+function stepRush(now,action,arg) {
+  const m=sequence.game
+  if (m.settled || sequence.frozen) return
+  const frames=Math.floor((now-sequence.start)*hz/1000)-m.tick
+  if (!frames && !action && !m.events.length) return
+  const ticket=action==='deliver'?m.slots[arg]:null
+  advanceRush(m,frames)
+  if (action && m.phase==='play' && (action!=='deliver' || ticket===m.slots[arg])) rushAction(m,action,arg)
+  for (const event of m.events) {
+    sound.cue(event.kind)
+    if (event.order) sequence.notice[event.order.slot]=event
+    if (event.kind==='lack') sequence.notice[arg]=event
+  }
+  m.events.length=0
+  syncButtons()
+  draw(game,sound,effects,now,lined,sequence)
+  if (m.phase==='done') {
+    sequence.result=act(game,'settleRush',m)
+    saveAccount()
+    showRush(sequence.result)
+  }
+}
+
+// 分派赛前、赛场与战报按钮，离开时交还原入口焦点。name 为按钮名，value 为灶台编号或席号字符串。
+function rushClick(name,value) {
+  if (name==='startRush') return startRush()
+  if (name==='leaveRush') {
+    leaveStage()
+    shop.querySelector('[name="rush"]').focus({preventScroll:true})
+    return
+  }
+  if (name==='copyRush') return copyRush(sequence.result)
+  stepRush(performance.now(),name,name==='deliver'?Number(value):value)
 }
 
 // 从标题、账本或晚间摊位开局，保留原页面所用的店铺状态。无参数。
@@ -1200,6 +1299,7 @@ function miniAction(action,arg) {
 
 // 推进过场画面与音效。now 为本次绘制的单调时钟毫秒数。
 function animateStage(now) {
+  if (sequence.kind==='rush') return stepRush(now)
   if (sequence.kind==='night') return stepNight(now)
   if (sequence.kind==='festival') {
     stepFestival(now)
@@ -1228,6 +1328,8 @@ function animateStage(now) {
 // 先结算输入时刻的工序与客流，再交给状态机处理。action 为指令，arg 为指令参数。
 function dispatch(action,arg) {
   const now=performance.now()
+  if (currentView==='rush') return rushClick(action,arg)
+  if (action==='rush') return showRush()
   if (parlor) return parlor.click(action,arg)
   if (decorOpen) {
     if (action==='leaveDecor') {
@@ -1361,6 +1463,7 @@ function dispatch(action,arg) {
 
 // 分派过场按钮，拖动结束产生的点击不再额外抬门。name 为按钮名，value 为其字符串参数。
 function stageClick(name,value) {
+  if (sequence.kind==='rush') return rushClick(name,value)
   if (sequence.kind==='night') return nightClick(name,value)
   if (sequence.kind==='festival') return festivalClick(name,value)
   switch (name) {
@@ -1422,6 +1525,13 @@ function release(event) {
 // 处理空格、方向键与数字键，阻止长按重复触发蓄力和翻页。event 为键盘按下事件。
 function keyDown(event) {
   if (event.altKey || event.ctrlKey || event.metaKey) return
+  if (currentView==='rush') {
+    if (event.repeat) return
+    const playing=sequence?.game.phase==='play'
+    if (event.key==='Escape') return rushClick(playing?'finish':'leaveRush')
+    if (playing && /^[1-4]$/.test(event.key)) rushClick('cook',rushKeys[Number(event.key)-1])
+    return
+  }
   if (sequence?.kind==='night') {
     if (event.key==='Escape' && !event.repeat) nightClick(sequence.market.settled?'leaveNight':'close')
     return
@@ -1510,7 +1620,7 @@ async function click(event) {
 
 // 切出窗口时冻结营业，回到页面后由玩家主动继续。无参数。
 function pause() {
-  if (['festival','night'].includes(sequence?.kind) && !sequence.frozen) sequence.frozen=performance.now()
+  if (['festival','night','rush'].includes(sequence?.kind) && !sequence.frozen) sequence.frozen=performance.now()
   if (sequence?.mode==='play' && !sequence.frozen) {
     sequence.frozen=performance.now()
     sequence.pointer=null

@@ -274,6 +274,15 @@ export class SoundEngine {
       for (const [i,f] of notes.entries()) this.tone(out,f,t+delay+i*gap,len,v)
     }
     switch (kind) {
+      case 'feverStart':
+        // 宫、商、角、徵、羽快速上行，让相邻音的余响叠在一起。
+        return run([72,74,76,79,81].map(hz),0.065,0.56,0.25)
+      case 'rushGong':
+        // 短促的槌击叠上略微下滑的非整数倍泛音，留出清亮锣尾。
+        this.noise(out,t,3400,0.045,0.32)
+        for (const f of [438,661,927,1435,2083])
+          this.tone(out,[f*1.035,f,f],t,1.15,0.16,'sine',0.002)
+        return
       case 'decorPlace':
         // 木槌触木后迅速降音，随后风铃依次响起 E6、G6、B6。
         this.noise(out,t,760,0.035,0.16,1.2)

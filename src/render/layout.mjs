@@ -3,6 +3,7 @@ import {guests,recipes} from '../core/config.mjs'
 import {visitors} from '../core/cameos.mjs'
 import {tableBlocked,tooLateToPack} from '../core/orders.mjs'
 import {nightGuests,nightRecipes} from '../core/nightMarket.mjs'
+import {rushRecipes} from '../core/rush.mjs'
 
 export const width=480, height=270
 export const tableSign=[12,32,108,32], tableSignB=[128,28,108,32]
@@ -24,6 +25,48 @@ export const nightGate=[264,224,102,36]
 export const nightTickets=[[6,47,152,63],[164,47,152,63],[322,47,152,63]]
 export const nightStoves={grill:[5,135,150,91],soup:[159,135,150,91],tofu:[313,135,162,91]}
 export const nightClose=[413,5,62,38]
+export const rushSeats=[[8,61,150,81],[165,61,150,81],[322,61,150,81]]
+export const rushStoves=[[8,153,112,109],[125,153,112,109],[242,153,112,109],[359,153,112,109]]
+export const rushFinish=[411,10,61,38]
+export const rushKeys=Object.values(rushRecipes).map(stationKey)
+
+// 提取数字键按菜单顺序对应的灶台编号。recipe 为快手菜配方。
+function stationKey(recipe) { return recipe.station }
+
+// 让评委席和读屏按钮使用同一人名。id 为街坊或奇遇熟客编号。
+export function rushJudgeName(id) {
+  return Object.hasOwn(visitors,id)?visitors[id].name:guests[id].name
+}
+
+// 返回当前工序的提示语。s 为厨王赛单个灶台状态。
+export function rushPrompt(s) {
+  switch (s.phase) {
+    case 'idle': return '开做'
+    case 'heat': return '加热中'
+    case 'flip': return s.dish==='Y'?'抖筷':'翻面'
+    case 'ready': return '收餐'
+    default: throw Error('厨王赛灶台阶段异常 '+s.phase)
+  }
+}
+
+// 以席位交付、以灶台操作，整局保留四个灶台按钮的键盘焦点。m 为当前厨王赛。
+export function rushControls(m) {
+  if (m.phase==='done') return []
+  const list=[]
+  for (const order of m.slots) if (order) {
+    let label=rushJudgeName(order.guest)
+    for (const dish of order.dishes) label+=' '+rushRecipes[dish].name
+    label+=missing(m,order).length?' 缺货':' 可交付'
+    list.push({rect:rushSeats[order.slot],action:'deliver',arg:order.slot,label})
+  }
+  for (const [i,key] of rushKeys.entries()) {
+    const s=m.stations[key]
+    const label=(i+1)+' '+rushRecipes[s.dish].name+' 库存 '+m.stock[s.dish]+' '+rushPrompt(s)
+    list.push({rect:rushStoves[i],action:'cook',arg:key,label})
+  }
+  list.push({rect:rushFinish,action:'finish',label:'提前收锣（Esc）'})
+  return list
+}
 
 // 将空闲木桶的两把勺子分到左右半区。dish 为甜或咸豆腐脑的菜号。
 export function ladleArea(dish) {
@@ -100,11 +143,14 @@ export function controls(g,sound,lined=false,guide=null) {
   const tiles=g.screen==='title'?titleSound:bookSound
   if (g.screen==='title') {
     add(shutter,'拉开卷帘门','begin')
-    add([44,190,78,32],'老街茶室','parlor','lobby')
-    add([126,190,78,32],'奇遇图鉴','gallery')
-    add([208,190,78,32],'老街钱庄','parlor','bank')
+    // 六块街坊招牌与下方音量、节庆按钮错开，右侧留给三花猫。
+    add([4,190,59,32],'老街茶室','parlor','lobby')
+    add([66,190,57,32],'奇遇图鉴','gallery')
+    add([126,190,53,32],'装潢铺','decor')
+    add([182,190,59,32],'老街钱庄','parlor','bank')
     const count=g.honors.unlocked.length-g.honors.claimed.length
-    add([290,190,82,32],'荣誉墙'+(count?'，'+count+' 项待领':''),'honors')
+    add([244,190,65,32],'荣誉墙'+(count?'，'+count+' 项待领':''),'honors')
+    add([313,190,60,32],'🔥 厨王赛','rush')
     add(festivalSwitch,'过大年：'+(g.festival.enabled?'开':'关'),'toggleFestival')
     add(nightGate,'🌙 深夜宵夜','night')
     if (g.festival.enabled) add(festivalGate,'新春庙会','festival')
