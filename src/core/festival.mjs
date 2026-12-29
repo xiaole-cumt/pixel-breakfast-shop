@@ -8,9 +8,9 @@ export const blessings={
   许:{name:guests.许.name,line:'头笼包子开了花，祝你笑口常开！'},
   岚:{name:guests.岚.name,line:'送你一枝迎春花，愿你开门见喜！'},
   唐:{name:guests.唐.name,line:'年糕再摞一层，祝掌柜步步高！'},
-  shin:{name:visitors.shin.name,line:'给你画条小金鱼，年年都有余！'},
-  dora:{name:visitors.dora.name,line:'云上寄来的平安信，掌柜请签收！'},
-  ultra:{name:visitors.ultra.name,line:'今夜灯火照到家，愿家家团圆！'}
+  shin:{name:visitors.shin.name,line:'动感超人祝掌柜新年发大财，今年也不要放青椒哦！'},
+  dora:{name:visitors.dora.name,line:'从四次元口袋掏个大红包给你，祝掌柜新年万事如意！'},
+  ultra:{name:visitors.ultra.name,line:'愿迪迦的光一直照亮老街，祝掌柜新年平安！'}
 }
 export const plaqueName='年兽退散'
 

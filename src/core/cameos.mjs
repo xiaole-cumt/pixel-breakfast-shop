@@ -2,30 +2,30 @@ import {hz} from './orders.mjs'
 
 // 到店秒数分别对应首日和以后各日，沿用街坊小票的原始时刻。
 export const visitors={
-  shin:{name:'画摊阿禾',first:46,at:46,lines:['老板，饼摊圆点，我要照着画月亮！','这只包子有八个褶，我画到第九个了。']},
-  dora:{name:'云邮差米粒',first:54,at:32,lines:['热气往哪儿飘，我就往哪儿送！','今天的信封里夹着一片云。']},
-  ultra:{name:'巡灯人老卢',first:62,at:54,lines:['刚熄完一街的灯，给我来杯热豆浆！','桥头那盏灯怎么又打起嗝了？']}
+  shin:{name:'小新',first:46,at:46,lines:['老板！鸡蛋饼不要放青椒哦～','漂亮大姐姐，你喜欢吃纳豆吗？']},
+  dora:{name:'蓝胖子',first:54,at:32,lines:['本来想找铜锣烧，现煎鸡蛋饼和热豆浆太香啦！','糟糕，大雄又睡过头快迟到了！']},
+  ultra:{name:'大古',first:62,at:54,lines:['刚在老街巡逻完，来杯热豆浆暖暖身子！','今天老街上空的能量波动，怎么有点不对劲…']}
 }
 
 export const trophies={
-  sticker:{name:'动感早点贴纸',place:'柜台'},
-  doorCharm:{name:'云邮局小门',place:'窗台'},
-  spark:{name:'长明灯芯',place:'窗台'}
+  sticker:{name:'动感超人贴纸',place:'柜台'},
+  doorCharm:{name:'迷你任意门',place:'窗台'},
+  spark:{name:'发光神光棒',place:'窗台'}
 }
 
 export const stories={
   shin_action:{visitor:'shin',level:2,title:'动感早点大作战',seconds:18,trophy:'sticker',
-    intro:['阿禾：我刚给风筝画上嘴，它就把早饭叼走啦！','快拿木盘接住饼和包子，青椒留给风筝！'],
-    ending:'阿禾把画好的早点贴纸贴上柜台。风筝嘴里还叼着半个青椒。'},
-  dora_delivery:{visitor:'dora',level:2,title:'早班风筝急件',seconds:18,trophy:'doorCharm',
-    intro:['米粒：校门还有十八秒就关，门卫爷爷的早饭还在这儿！','抓紧邮袋上的小风扇，绕开乌云，顺着热气飞！'],
-    ending:'爷爷接过热豆浆，留了个包子给米粒。云邮局的小门从此住上了窗台。'},
-  dora_cloud:{visitor:'dora',level:4,title:'云端早点补给站',seconds:15,trophy:null,badge:'云端徽章',
-    intro:['米粒：修飞艇的师傅们忙了一宿，饭盒还是空的。','看准亮灯的舱口，咱们把六份早饭送上去！'],
-    ending:'飞艇重新升空，师傅们把星空下的合影做成了云端徽章。'},
-  ultra_kaiju:{visitor:'ultra',level:2,title:'借盏灯打怪兽',seconds:25,trophy:'spark',
-    intro:['老卢：昨晚夜宵吃坏肚子了，偏赶上焦锅怪来抢早饭！','巡夜灯就是变身器。老板，借你用二十五秒，茅房往哪边走？'],
-    ending:'老卢一路跑回来，扶着门框直喘气。老街的灯全亮了，他把第一枚长明灯芯送给了你。'}
+    intro:['小新：小白把风吹跑的鸡蛋饼和青椒全追进巷口啦！','老板快端木盘接住鸡蛋饼和菜包，千万别碰到青椒哦！'],
+    ending:'小新开心地跳着屁屁舞，把限量「动感超人贴纸」贴上了你的柜台！'},
+  dora_delivery:{visitor:'dora',level:2,title:'帮大雄：竹蜻蜓急送早饭',seconds:18,trophy:'doorCharm',
+    intro:['蓝胖子：大事不好！大雄睡过头没吃早饭，校门还有十八秒就关了！','老板借你一份热早饭，戴上竹蜻蜓躲开乌云冲向任意门吧！'],
+    ending:'大雄在学校门口感动接过热豆浆！蓝胖子送你一扇「迷你任意门」摆在窗台。'},
+  dora_cloud:{visitor:'dora',level:4,title:'剧场版：云之王国早点补给',seconds:15,trophy:null,badge:'四次元徽章',
+    intro:['蓝胖子：穿过任意门来到云之王国，小伙伴们修飞船忙了一整夜还没吃早饭！','看准亮灯的舱口，把六份热腾腾的早点送上去吧！'],
+    ending:'云之王国飞船重新起航，蓝胖子把星空下的纪念合影做成了「四次元徽章」！'},
+  ultra_kaiju:{visitor:'ultra',level:2,title:'大古吃坏肚子！借神光棒打怪兽',seconds:25,trophy:'spark',
+    intro:['大古：惨了！昨晚吃坏肚子实在顶不住，偏偏巴尔坦怪兽来抢老街早饭了！','神光棒先借你！老板快变身替我顶二十五秒，我上完厕所马上来换班！'],
+    ending:'大古扶着肚子一路小跑回来连声道谢，把珍藏的「发光神光棒」摆在了窗台上！'}
 }
 
 // 查找本张街坊票的彩蛋编号。day 为营业日，row 为实际到店排单。

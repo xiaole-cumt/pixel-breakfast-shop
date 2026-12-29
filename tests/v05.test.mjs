@@ -182,13 +182,13 @@ function cloud() {
   assert.throws(miniInput.bind(null,late,'serve','B'),/已结束/)
   for (const dish of 'BMEMBE') assert.ok(miniInput(m,'serve',dish))
   assert.deepEqual([m.status,m.served,m.demand],['won',6,null])
-  assert.equal(stories[m.id].badge,'云端徽章')
+  assert.equal(stories[m.id].badge,'四次元徽章')
   assert.equal(stories[m.id].trophy,null)
   assert.throws(advanceMiniGame.bind(null,m,-1),/帧数/)
   assert.throws(createMiniGame.bind(null,'unknown'),/未知/)
 }
 
-// 只接邮差订单，实跑两次解锁并核对徽章存档。无参数。
+// 只接蓝胖子的订单，实跑两次解锁并核对徽章存档。无参数。
 function badge() {
   const g=createGame()
   act(g,'begin')
@@ -325,7 +325,7 @@ test('缺货、漏单和普通客不加好感',missed)
 test('飞行重试、队首结算与图鉴重玩',delivery)
 test('接物、青椒与光波',action)
 test('云端传餐和徽章',cloud)
-test('邮差两级剧情通关存档，徽章不占摆件位',badge)
+test('蓝胖子两级剧情通关存档，徽章不占摆件位',badge)
 test('三波格挡、蓄力和光线',battle)
 test('退出、重玩整日、旧档迁移与坏档拒绝',saves)
 test('卷帘门、晚安、战斗和奇遇十种音效',sounds)

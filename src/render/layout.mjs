@@ -1,5 +1,6 @@
 import {canClose,missing,hz} from '../core/engine.mjs'
 import {guests,recipes} from '../core/config.mjs'
+import {visitors} from '../core/cameos.mjs'
 import {tableBlocked,tooLateToPack} from '../core/orders.mjs'
 
 export const width=480, height=270
@@ -26,6 +27,11 @@ export function ticket(slot) {
   if (!Number.isInteger(slot) || slot<0 || slot>3) throw Error('票位越界 '+slot)
   return [12+116*slot,65,108,38]
 }
+// 统一小票和读屏使用的来客全名。order 为非堂食订单。
+export function customerName(order) {
+  return order.cameo?visitors[order.cameo].name:guests[order.guest].name
+}
+
 // 按实际可执行的动作生成热区。g 为店铺，sound 为音频控制器，lined 表示本单勾选内衬。
 export function controls(g,sound,lined=false) {
   const list=[]
@@ -53,7 +59,7 @@ export function controls(g,sound,lined=false) {
   if (canClose(g)) add(close,'提前收摊','close')
   for (const o of [...g.slots,g.tableOrder,g.tableOrderB]) if (o) {
     if (o.table && tableBlocked(g)) continue
-    let label=o.table?o.tableId+'桌':guests[o.guest].name
+    let label=o.table?o.tableId+'桌':customerName(o)
     for (const id of o.dishes) label+=' '+recipes[id].short
     const area=o.table?(o.tableId==='甲'?tableSign:tableSignB):ticket(o.slot)
     add(area,label+(missing(g,o).length?' 缺货':' 可交付'),'deliver',o.id)

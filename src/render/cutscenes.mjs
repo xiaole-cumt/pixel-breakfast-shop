@@ -3,6 +3,7 @@ import {ink,wood,navy,red,orange,gold,paper,green} from '../art/palette.mjs'
 import {calico,food,steam,guest} from '../art/sprites.mjs'
 import {cameo,trophy,rotor,giant,kaiju} from '../art/cameoSprites.mjs'
 import {recipes} from '../core/config.mjs'
+import {stories} from '../core/cameos.mjs'
 import {hz} from '../core/orders.mjs'
 
 const night='#24233e',ice='#b1ebee',jade='#236561',white='#fff9e3'
@@ -304,21 +305,12 @@ function meter(x,y,w,ratio,c,n) {
   for (let i=1;i<n;i++) box(x+2+(w-4)*i/n,y+2,2,6,night)
 }
 
-// 画落物、风筝和举盘的店主。m 为接物状态，f 为动画帧，art 为共用画笔，wave 为放波后的帧数。
+// 画巷口落物和举盘的店主。m 为接物状态，f 为动画帧，art 为共用画笔，wave 为放波后的帧数。
 function action(m,f,art,wave) {
   art.street(1,f,true)
   box(0,182,480,88,'#d69b64')
   for (let y=185;y<270;y+=9) box(0,y,480,2,'#b88156')
   for (const x of [160,320]) for (let y=0;y<270;y+=10) box(x-1,y,2,6,'#fff4c18c')
-  const kite=137+Math.round(Math.sin(f/4)*9)
-  line(27,221,kite,56,wood)
-  for (let i=-16;i<=16;i++) {
-    const w=16-Math.abs(i)
-    box(kite-w,53+i,w,1,red)
-    box(kite,53+i,w,1,gold)
-  }
-  for (const d of [-1,1]) box(kite+d*5,51,2,3,ink)
-  box(kite-4,57,9,2,ink)
   cameo('shin',20,213,f,2,m.status==='won')
   const x=laneCenter(m.lane)
   box(x-79,188,158,82,'#ffed9855')
@@ -406,7 +398,8 @@ function delivery(m,f,art) {
   food('B',x-20,y-4)
   food('M',x+3,y-2)
   if (m.status==='won') {
-    guest('周',136,113,f,'serve')
+    food('M',134,128,2)
+    steam(150,126,f,true,2)
     cameo('dora',194,116,f,2,true)
   }
   meter(152,10,178,m.distance/m.limit,gold,6)
@@ -414,7 +407,7 @@ function delivery(m,f,art) {
   art.label('护盾 '+m.shield+'/3',381,16,11,ice)
 }
 
-// 绘制飞艇的三个补给口与传送带。m 为传餐状态，f 为动画帧，art 为共用画笔。
+// 绘制飞船的三个补给口与传送带。m 为传餐状态，f 为动画帧，art 为共用画笔。
 function supply(m,f,art) {
   const won=m.status==='won'
   if (won) {
@@ -461,7 +454,7 @@ function supply(m,f,art) {
     glint(241,56,white,10)
   }
   cut(170,4,140,24,night)
-  art.label('云端补给   '+m.served+' / 6',240,16,12,gold)
+  art.label('云之王国补给   '+m.served+' / 6',240,16,12,gold)
 }
 
 // 绘制格挡判定圈和弹道。m 为战斗状态，art 为共用画笔。
@@ -499,7 +492,7 @@ function fireworks(f) {
   }
 }
 
-// 绘制巡灯战斗各阶段。m 为战斗状态，f 为动画帧，art 为共用画笔。
+// 绘制变身、格挡、蓄力和必杀。m 为战斗状态，f 为动画帧，art 为共用画笔。
 function battle(m,f,art) {
   const ready=m.phase==='ready',block=m.phase==='block',won=m.status==='won'
   art.sky(270,'#30204a','#dc6762')
@@ -512,7 +505,7 @@ function battle(m,f,art) {
     for (const r of [61,48,38]) oval(212,117,r,r,'#ffcf5830')
     trophy('spark',180,85,4)
     glint(213,101,white,5+f%3)
-    art.label('举起巡夜灯',212,193,14,gold)
+    art.label('举起神光棒',212,193,14,gold)
   } else {
     giant(94,111,f,m.phase==='charge',block)
     if (won) fireworks(f)
@@ -522,7 +515,7 @@ function battle(m,f,art) {
     } else if (m.phase==='charge' || m.phase==='beam') {
       const charged=m.phase==='beam'
       cut(141,33,198,40,night)
-      art.label(charged?'释放晨光十字光线！':'连续蓄力  '+m.energy+'%   '+Math.ceil(15-m.tick/hz)+'s',240,46,12,gold)
+      art.label(charged?'哉佩利敖光线！':'连续蓄力  '+m.energy+'%   '+Math.ceil(15-m.tick/hz)+'s',240,46,12,gold)
       meter(151,56,178,m.energy/100,charged?gold:red,10)
       if (charged) glint(94,152,white,15+f%4)
     } else throw Error('未知战斗阶段 '+m.phase)
@@ -546,6 +539,6 @@ export function drawMiniGame(m,ms,art,wave=-1) {
   art.label(Math.ceil((m.limit-m.tick)/hz)+'s',448,16,13,paper,'num')
   if (lost || done) {
     cut(150,5,180,24,night)
-    art.label(lost?'再试一次':m.id==='dora_cloud'?'云端徽章 · 补给完成':'奇遇完成',240,17,13,done?gold:white)
+    art.label(lost?'再试一次':stories[m.id].badge?stories[m.id].badge+' · 补给完成':'奇遇完成',240,17,13,done?gold:white)
   }
 }
