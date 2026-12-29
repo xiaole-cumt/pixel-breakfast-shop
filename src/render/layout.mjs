@@ -37,7 +37,10 @@ export function controls(g,sound,lined=false) {
   }
   if (g.paused || !['title','open'].includes(g.screen)) return list
   const tiles=g.screen==='title'?titleSound:bookSound
-  if (g.screen==='title') add(shutter,'拉开卷帘门','begin')
+  if (g.screen==='title') {
+    add(shutter,'拉开卷帘门','begin')
+    add([186,190,108,32],'奇遇图鉴','gallery')
+  }
   add(tiles[0],'音乐'+(sound.music?'开':'关'),'toggle','music')
   add(tiles[1],'音效'+(sound.effects?'开':'关'),'toggle','effects')
   if (g.screen==='title') return list

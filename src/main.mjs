@@ -4,6 +4,8 @@ import {cards, choices} from './core/events.mjs'
 import {goods, preview, price, recipe, regulars, regularTicket, stations} from './core/market.mjs'
 import {groups} from './core/orders.mjs'
 import {clock, signed} from './core/format.mjs'
+import {stories, trophies, visitors} from './core/cameos.mjs'
+import {introActs, sleepDuration} from './render/cutscenes.mjs'
 import {controls, height, width} from './render/layout.mjs'
 import {createRenderer, illustration} from './render/renderer.mjs'
 import {SoundEngine} from './audio/soundEngine.mjs'
@@ -18,12 +20,16 @@ function element(selector) {
 const shop=element('#shop'), scene=element('#scene'), actions=element('#actions')
 const overlay=element('#overlay'), article=element('#overlay article')
 const saveKey='pixel-breakfast-shop:v0.2'
+// 首日尚无可导出的晨前计划，单独记录是否看过序章。
+const introKey=saveKey+':introSeen'
 const saved=localStorage.getItem(saveKey)
 const game=saved===null?newShopGame():restoreGame(saved)
+if (saved===null) game.cameos.introSeen=localStorage.getItem(introKey)==='true'
 const sound=new SoundEngine(), draw=createRenderer(scene)
 const buttons=new Map()
 const lifetime={flip:0.18, steamSplash:0.5, lack:0.35, collect:0.5, serve:0.4, leave:0.4}
 let lined=false
+let gallery=false, sequence=null
 let effects=[], currentView='', elapsed=0, lastTime=0, titleFrame=-1
 
 // 为浏览器新店生成无符号 32 位种子，读档与重玩沿用核心保存的种子。无参数。
@@ -81,7 +87,7 @@ function resize() {
   const pixels=Math.ceil(scale*window.devicePixelRatio)
   scene.width=width*pixels
   scene.height=height*pixels
-  draw(game,sound,effects,performance.now(),lined)
+  draw(game,sound,effects,performance.now(),lined,sequence)
 }
 
 // 生成手账中的像素插图占位。id 是菜号或纸船标识。
@@ -140,7 +146,7 @@ function preparation() {
     <div class="row prep">${batches}</div>
     <p>${extra}</p>
     <small>${day===1?'点工位制作，熟了点收餐，再点金边小票交付。':'已存至今晨 · 余额 '+game.pages.at(-1).balance+' 文'+(shop.milkSale?' · 首批豆浆省 1 文':'')}</small>
-    <div class="row"><button class="primary" name="open">开门营业</button>
+    <div class="row"><button class="primary" name="open">开门营业</button><button name="gallery">奇遇图鉴</button>
       ${day>=2?'<button name="restart">重新开店</button>':''}</div>`
 }
 
@@ -163,7 +169,8 @@ function pausePage() {
       纸袋 ${game.shop.bag} · 内衬 ${game.shop.liner} · 好评 ${game.shop.stars}/3 · 回头客签 ${game.shop.vouchers.length} 张</small>`:''}
     <small>金边对勾可交付，红色卷角催单，缺货时餐盘会闪红。</small>
     <div class="row options"><button name="toggle" value="music"></button>
-      <button name="toggle" value="effects"></button><button class="primary" name="resume">继续营业</button></div>`
+      <button name="toggle" value="effects"></button><button name="gallery">奇遇图鉴</button>
+      <button class="primary" name="resume">继续营业</button></div>`
 }
 
 // 只列过期帧记录的缺口、加热余时与同款封袋。miss 为首张漏单快照或空值。
@@ -186,7 +193,7 @@ function ledger() {
   const p=game.pages[game.day-1]
   let stock=''
   for (const id of Object.keys(p.stock)) stock+=`<span>${icon(id)}${recipes[id].short} × ${p.stock[id]}</span>`
-  const next=p.day===7?'看老街合照':p.day>=3?'去许姨的早市':p.day===2?'两日回顾':game.servedZhou?'翻看周伯的小票':'添置设备'
+  const next=game.cameos.pendingQueue.length?'赴约 · 老街奇遇':p.day===7?'看老街合照':p.day>=3?'去许姨的早市':p.day===2?'两日回顾':game.servedZhou?'翻看周伯的小票':'添置设备'
   let details=''
   if (p.day>=3 && game.shop.owned.includes('tier1')) {
     const sales=p.salesByChannel
@@ -483,11 +490,47 @@ function plan(value) {
   game.draft=d
 }
 
-const pages={prep:preparation,pause:pausePage,ledger,story,shop:equipmentShop,review,evening,album}
+const pages={prep:preparation,pause:pausePage,ledger,story,shop:equipmentShop,review,evening,album,gallery:galleryPage}
+
+// 生成摆件或徽章的图文标记。entry 为剧情配置。
+function prize(entry) {
+  if (!entry.trophy) return '<span class="badge">★</span> '+entry.badge
+  const item=trophies[entry.trophy]
+  return icon(entry.trophy)+item.place+' · '+item.name
+}
+
+// 按熟客列出好感、剧情门槛和已经收到的礼物。无参数。
+function galleryPage() {
+  const c=game.cameos
+  let cards=''
+  for (const [key,visitor] of Object.entries(visitors)) {
+    let chapters=''
+    for (const [id,entry] of Object.entries(stories)) {
+      if (entry.visitor!==key) continue
+      const done=c.completed.includes(id)
+      const status=c.unlocked.includes(id)?'收摊赴约':'好感 '+entry.level+' 解锁'
+      chapters+=`<div class="chapter">
+        <b>${entry.title}</b><small class="${done?'collected':'locked'}">${prize(entry)}</small>
+        ${done?`<button name="replayCameo" value="${id}" aria-label="重玩${entry.title}">重玩剧情</button>`:`<small>${status}</small>`}
+      </div>`
+    }
+    cards+=`<section class="visitor"><div>${icon(key)}<strong>${visitor.name}</strong>
+      <span>♥ 好感 ${c.affection[key]}</span></div>${chapters}</section>`
+  }
+  return `<h1 id="heading">老街奇遇图鉴</h1>
+    <small>送达熟客的早点可增加好感　·　剧情 ${c.completed.length}/${Object.keys(stories).length}　·　摆件 ${c.trophies.length}/${Object.keys(trophies).length}</small>
+    <div class="collection">${cards}</div>
+    <div class="row"><button name="intro">重看序章</button><button name="back" class="primary">返回</button></div>`
+}
+
+// 给账页、图鉴和过场填入像素插图。无参数。
+function paintIcons() {
+  for (const canvas of article.querySelectorAll('canvas')) illustration(canvas,canvas.dataset.icon)
+}
 
 // 换页或试摆时重建弹层，试摆后恢复对应选项的键盘焦点。无参数。
 function showPage() {
-  const view=game.paused?'pause':game.screen
+  const view=gallery?'gallery':game.paused?'pause':game.screen
   if (currentView!==view || view==='evening') {
     const focused=document.activeElement
     const keep=view==='evening' && currentView===view && article.contains(focused) && focused.matches('button')
@@ -501,7 +544,7 @@ function showPage() {
     }
     if (!Object.hasOwn(pages,view)) throw Error(`第${game.day}天 ${game.tick/hz}秒 未知页面 ${view}`)
     article.innerHTML=pages[view]()
-    for (const canvas of article.querySelectorAll('canvas')) illustration(canvas,canvas.dataset.icon)
+    paintIcons()
     const target=keep?`button[name="${focused.name}"][value="${focused.value}"]`:'button:enabled'
     article.querySelector(target).focus({preventScroll:true})
   }
@@ -523,6 +566,7 @@ function makeButton(item) {
   Object.assign(button.style,{left:x/width*100+'%',top:y/height*100+'%',
     width:w/width*100+'%',height:h/height*100+'%'})
   button.name=item.action
+  if (item.action==='gallery') button.textContent=item.label
   if (item.arg!==undefined) button.value=item.arg
   actions.append(button)
   return button
@@ -530,6 +574,8 @@ function makeButton(item) {
 
 // 只增删发生变化的热区，避免在按下与抬起之间替换同一张票的按钮。无参数。
 function syncButtons() {
+  actions.inert=gallery || sequence!==null
+  if (actions.inert) return
   const active=new Set()
   for (const item of controls(game,sound,lined)) {
     const key=item.action+'-'+item.arg
@@ -554,13 +600,20 @@ function running() { return game.screen==='open' && !game.paused }
 // 判断短动画是否尚未播完。event 为带有营业帧号的引擎事件。
 function visible(event) { return game.tick-event.tick<lifetime[event.kind]*hz }
 
-// 消费一次性事件并同步声画。now 为当前单调时钟的毫秒值。
-function present(now) {
+// 消费一次性音效和营业动画事件。无参数。
+function playEvents() {
   for (const event of game.events.splice(0)) {
+    // 核心进入首日备料时发出的门铃改在实际拉满卷帘门时播放。
+    if (event.kind==='door' && game.screen==='prep') continue
     // 开门的 rain / cold 和翻牌、探店、合照的 eventCard / shutter / photo 都由核心发出一次。
     sound.cue(event.kind)
     if (Object.hasOwn(lifetime,event.kind)) effects.push(event)
   }
+}
+
+// 同步营业和账页的声画。now 为当前单调时钟的毫秒值。
+function present(now) {
+  playEvents()
   effects=game.screen==='open'?effects.filter(visible):[]
   if (game.delivery?.status!=='accepted') lined=false
   syncButtons()
@@ -578,6 +631,224 @@ function step(now) {
   return true
 }
 
+// 接管画布和焦点，屏蔽底下的票据与工位。state 为过场状态，title 为读屏标题，body 为控件内容。
+function stage(state,title,body) {
+  const now=performance.now()
+  sequence={...state,start:now,ms:0}
+  currentView='stage'
+  syncButtons()
+  overlay.hidden=false
+  article.dataset.view=currentView
+  article.dataset.kind=state.kind
+  article.innerHTML=`<h1 id="heading">${title}</h1>${body}`
+  paintIcons()
+  article.querySelector('button:enabled').focus({preventScroll:true})
+  draw(game,sound,effects,now,lined,sequence)
+}
+
+// 回到序章或奇遇之前的界面。无参数。
+function leaveStage() {
+  sequence=null
+  delete article.dataset.kind
+  present(performance.now())
+}
+
+// 开始一幕返乡故事，沿用画布上的幕名和进度刻度。index 为从零开始的幕号。
+function intro(index) {
+  const {title,lines}=introActs[index]
+  stage({kind:'intro',act:index,text:lines.join('\n'),letters:0},title,
+    `<button class="surface" name="advanceIntro" aria-label="${lines.join('')}">
+      <span class="dialogue"></span><span class="prompt">点击 / 空格 ▸</span></button>
+      <button class="skip" name="skipIntro">跳过序章</button>`)
+  sequence.dialogue=article.querySelector('.dialogue')
+}
+
+// 按当前幕的播放时间逐字展示对白。count 为应显示的字符数。
+function typeIntro(count) {
+  const n=Math.min(count,sequence.text.length)
+  if (n===sequence.letters) return
+  sequence.letters=n
+  sequence.dialogue.textContent=sequence.text.slice(0,n)
+}
+
+// 点击先补全对白，再换幕，图鉴回放不改变营业进度。skip 表示直接结束序章。
+function advanceIntro(skip) {
+  if (!skip && sequence.letters<sequence.text.length) {
+    typeIntro(sequence.text.length)
+    return
+  }
+  if (!skip && sequence.act+1<introActs.length) return intro(sequence.act+1)
+  if (!gallery) {
+    act(game,'begin')
+    localStorage.setItem(introKey,'true')
+  }
+  leaveStage()
+}
+
+// 打开每日卷帘门场景。无参数。
+function shutter() {
+  stage({kind:'shutter',progress:0,drag:null},'开门营业',
+    `<button class="surface" name="pull"><span class="strip">向上拖动卷帘门　·　连点三次或按空格　<b>0%</b></span></button>`)
+}
+
+// 拉到顶端才启动厨具和营业计时。value 为手势换算出的开启比例。
+function pull(value) {
+  const progress=Math.min(1,value)
+  if (progress<=sequence.progress) return
+  if (Math.floor(progress*12)>Math.floor(sequence.progress*12)) sound.cue('shutterPull')
+  sequence.progress=progress
+  article.querySelector('.strip b').textContent=Math.floor(progress*100)+'%'
+  if (progress<1) return
+  act(game,'open')
+  sound.cue('door')
+  elapsed=0
+  lastTime=performance.now()
+  leaveStage()
+}
+
+// 晚间购买已结账，先放落闸音，进阁楼时再奏晚安曲。无参数。
+function sleep() {
+  playEvents()
+  sound.cue('shutterDown')
+  stage({kind:'sleep',attic:false},'收摊晚安',
+    '<button class="surface" name="wake"><span class="strip">点击跳过 ▸</span></button>')
+}
+
+const tips={
+  ultra_kaiju:'点击或按空格变身，光圈变金时格挡至少两次，再连按蓄力、释放光线。',
+  dora_delivery:'按住鼠标或空格上升，松开下降。避开乌云，穿过热气泡加速。',
+  dora_cloud:'点亮灯的舱口，或用 1、2、3 送菜包、豆浆、鸡蛋饼。送齐六份就好！',
+  shin_action:'移动鼠标、点选跑道或按左右键接满八份。躲开青椒，满能量按空格放光波。'
+}
+const battleButtons={
+  ready:['transform','举起变身器'],block:['block','铁锅格挡'],
+  charge:['charge','连按蓄力'],beam:['beam','释放十字光线']
+}
+const dishes=['B','M','E']
+
+// 创建队首奇遇或图鉴重玩，对白期间玩法停在第零帧。id 为剧情编号。
+function startCameo(id) {
+  act(game,gallery?'replayCameo':'startCameo',id)
+  const entry=stories[id]
+  stage({kind:'miniGame',mode:'talk'},entry.title,
+    `<button class="surface" name="play"><span class="talk">
+      <span class="speaker">${icon(entry.visitor)}${entry.title}</span>
+      ${entry.intro.join('<br>')}<small>${tips[id]}</small><b>开始挑战　空格 ▸</b></span></button>
+      <button class="skip" name="exit">${gallery?'返回图鉴':'改天再约'}</button>`)
+}
+
+// 生成与画布目标对齐的操作区。m 为刚开始或重试的玩法状态。
+function miniControls(m) {
+  switch (m.id) {
+    case 'ultra_kaiju':
+      return '<button class="battle" name="battle"></button>'
+    case 'dora_delivery':
+      return '<button class="surface" name="fly"><span class="strip">按住上升 · 松开下降</span></button>'
+    case 'dora_cloud': {
+      let ports=''
+      for (const [i,id] of dishes.entries())
+        ports+=`<button class="surface" name="serve" value="${id}"><span>${i+1}　${recipes[id].short}</span></button>`
+      return `<div class="lanes">${ports}</div>`
+    }
+    case 'shin_action':
+      return `<div class="lanes"><button class="surface" name="lane" value="0" aria-label="左道"></button>
+        <button class="surface" name="lane" value="1" aria-label="中道"></button>
+        <button class="surface" name="lane" value="2" aria-label="右道"></button></div>
+        <button class="wave" name="wave">动感光波</button>`
+    default: throw Error('未知奇遇控件 '+m.id)
+  }
+}
+
+// 启动玩法专属的计时与输入，重试直接回到操作阶段。retry 表示是否重新开局。
+function playMini(retry) {
+  if (retry) act(game,'retryCameo')
+  const m=game.miniGame
+  stage({kind:'miniGame',mode:'play',wave:-1,waveAt:null,pointer:null,space:false},
+    stories[m.id].title,miniControls(m))
+  updateMini()
+}
+
+// 根据阶段切换操作提示，结束时保留画布中的合影或烟花。无参数。
+function updateMini() {
+  playEvents()
+  const m=game.miniGame
+  if (m.status==='playing') {
+    if (m.id==='ultra_kaiju' && sequence.phase!==m.phase) {
+      sequence.phase=m.phase
+      article.querySelector('.battle').textContent=battleButtons[m.phase][1]
+    }
+    if (m.id==='shin_action') article.querySelector('.wave').disabled=m.energy<3
+    if (sequence.waveAt!==null) sequence.wave=m.tick-sequence.waveAt
+    return
+  }
+  sequence.mode='result'
+  const entry=stories[m.id], won=m.status==='won'
+  const next=gallery?'返回图鉴':game.cameos.pendingQueue.length>1?'下一段奇遇':'继续收摊'
+  const message=won?`${entry.ending}<small>${gallery?'已收藏':'收到纪念品'}　${prize(entry)}</small>`:tips[m.id]
+  article.innerHTML=`<div class="outcome"><h1 id="heading">${won?entry.title:'差一点就成功了'}</h1>
+    ${message}<div class="row">${won?`<button name="finish" class="primary">${next}</button>`:
+      `<button name="retry" class="primary">再试一次</button><button name="exit">${gallery?'返回图鉴':'改天再约'}</button>`}
+    </div></div>`
+  paintIcons()
+  article.querySelector('button').focus({preventScroll:true})
+}
+
+// 按顺序结算奇遇，暂缓时保留队首供下晚再玩。won 表示是否确认胜利结局。
+function finishMini(won) {
+  act(game,won?'completeCameo':'exitCameo')
+  if (!gallery) {
+    if (won && game.cameos.pendingQueue.length) return startCameo(game.cameos.pendingQueue[0])
+    act(game,'next')
+  }
+  leaveStage()
+}
+
+// 以独立的 60 Hz 时钟补足整帧，变身前、对白和结局不消耗时限。now 为单调时钟毫秒数。
+function stepMini(now) {
+  const m=game.miniGame
+  if (m.phase==='ready' || sequence.frozen) return
+  const frames=Math.floor((now-sequence.start)*hz/1000)-m.tick
+  if (frames===0) return
+  advance(game,frames)
+  updateMini()
+}
+
+// 先结算输入时刻再按最新战斗阶段送出动作。action 为操作名，arg 为菜品、跑道或按住状态。
+function miniAction(action,arg) {
+  const now=performance.now()
+  stepMini(now)
+  if (sequence.mode!=='play' || sequence.frozen) return
+  const m=game.miniGame
+  if (action==='battle') action=battleButtons[m.phase][0]
+  if (action==='transform') sequence.start=now
+  if (action==='hold' && m.rising===arg) return
+  if (action==='lane' && m.lane===arg) return
+  const hit=act(game,'cameoInput',{action,arg})
+  if (hit && action==='wave') sequence.waveAt=m.tick
+  updateMini()
+}
+
+// 推进过场画面与音效。now 为本次绘制的单调时钟毫秒数。
+function animateStage(now) {
+  sequence.ms=now-sequence.start
+  if (sequence.kind==='shutter' && sequence.lift) {
+    const {from,time}=sequence.lift
+    pull(from+(now-time)/850)
+    if (!sequence) return
+  }
+  if (sequence.kind==='intro' && sequence.letters<sequence.text.length)
+    typeIntro(1+Math.floor(sequence.ms/60))
+  if (sequence.kind==='sleep') {
+    if (sequence.ms>=sleepDuration) return leaveStage()
+    if (sequence.ms>=1200 && !sequence.attic) {
+      sequence.attic=true
+      sound.cue('lullaby')
+    }
+  }
+  if (sequence.mode==='play') stepMini(now)
+  draw(game,sound,effects,now,lined,sequence)
+}
+
 // 先结算输入时刻的工序与客流，再交给状态机处理。action 为指令，arg 为指令参数。
 function dispatch(action,arg) {
   const now=performance.now()
@@ -590,7 +861,14 @@ function dispatch(action,arg) {
       return
     }
   }
-  if (action==='toggle') sound.toggle(arg)
+  if (action==='begin' && !game.cameos.introSeen) return intro(0)
+  if (action==='open') return shutter()
+  if (action==='next' && game.screen==='ledger' && game.cameos.pendingQueue.length)
+    return startCameo(game.cameos.pendingQueue[0])
+  if (action==='intro') return intro(0)
+  if (action==='replayCameo') return startCameo(arg)
+  if (action==='gallery' || action==='back') gallery=action==='gallery'
+  else if (action==='toggle') sound.toggle(arg)
   else if (action==='liner') {
     if (game.delivery?.status!=='accepted' || !game.shop.liner) throw Error('当前不能选内衬')
     lined=!lined
@@ -600,6 +878,7 @@ function dispatch(action,arg) {
     if (!window.confirm('重新开店会清除本店存档，回到第一天。确定重新开店吗？')) return
     const fresh=newShopGame()
     localStorage.removeItem(saveKey)
+    localStorage.removeItem(introKey)
     Object.assign(game,fresh)
   } else if (game.screen==='evening' && action==='stall') {
     if (!Object.hasOwn(stalls,arg)) throw Error('未知早市摊位 '+arg)
@@ -608,10 +887,123 @@ function dispatch(action,arg) {
   else {
     act(game,action,arg)
     if (game.screen==='prep' && game.day>=2) localStorage.setItem(saveKey,exportSave(game))
+    if (action==='buy' || action==='confirm') return sleep()
   }
-  if (action==='open') elapsed=0
-  if (action==='open' || action==='resume') lastTime=now
+  if (action==='resume') lastTime=now
   present(now)
+}
+
+// 分派过场按钮，拖动结束产生的点击不再额外抬门。name 为按钮名，value 为其字符串参数。
+function stageClick(name,value) {
+  switch (name) {
+    case 'advanceIntro': return advanceIntro(false)
+    case 'skipIntro': return advanceIntro(true)
+    case 'wake': return leaveStage()
+    case 'pull':
+      if (!sequence.dragged) pull(sequence.progress+1/3)
+      return
+    case 'play': return playMini(false)
+    case 'retry': return playMini(true)
+    case 'finish': return finishMini(true)
+    case 'exit': return finishMini(false)
+    case 'lane': return miniAction(name,Number(value))
+    case 'serve': return miniAction(name,value)
+    case 'wave': case 'battle': return miniAction(name)
+    case 'fly': return // 飞行只看按下和松开。
+    default: throw Error('未知过场按钮 '+name)
+  }
+}
+
+// 捕获拉门和飞行手势，即使指针离开画布也能收到松开事件。event 为指针按下事件。
+function press(event) {
+  if (event.button!==0 || !event.isPrimary) return
+  const button=event.target.closest('button')
+  if (button?.name==='pull') {
+    button.setPointerCapture(event.pointerId)
+    sequence.dragged=false
+    sequence.drag={id:event.pointerId,y:event.clientY,initial:sequence.progress}
+  } else if (button?.name==='fly') {
+    button.setPointerCapture(event.pointerId)
+    sequence.pointer=event.pointerId
+    miniAction('hold',true)
+  }
+}
+
+// 把屏幕位移换算为卷帘行程或画布三等分跑道。event 为指针移动事件。
+function move(event) {
+  if (sequence?.drag?.id===event.pointerId) {
+    const drag=sequence.drag, dy=drag.y-event.clientY
+    if (dy>4) sequence.dragged=true
+    if (sequence.dragged) pull(drag.initial+dy/(article.clientHeight*.65))
+  } else if (sequence?.mode==='play' && game.miniGame.id==='shin_action' && event.target.closest('.lanes')) {
+    const rect=article.getBoundingClientRect()
+    const lane=Math.floor((event.clientX-rect.left)*3/rect.width)
+    if (lane>=0 && lane<=2 && lane!==game.miniGame.lane) miniAction('lane',lane)
+  }
+}
+
+// 释放单个指针，空格仍按住时保持飞行上升。event 为松开或取消事件。
+function release(event) {
+  if (sequence?.drag?.id===event.pointerId) sequence.drag=null
+  if (sequence?.mode==='play' && sequence.pointer===event.pointerId) {
+    sequence.pointer=null
+    miniAction('hold',sequence.space)
+  }
+}
+
+// 处理空格、方向键与数字键，阻止长按重复触发蓄力和翻页。event 为键盘按下事件。
+function keyDown(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey) return
+  if (!sequence) {
+    if (gallery && event.key==='Escape') dispatch('back')
+    return
+  }
+  if (event.code==='Space') {
+    event.preventDefault()
+    if (event.repeat) return
+    if (sequence.kind==='intro') return advanceIntro(false)
+    if (sequence.kind==='sleep') return leaveStage()
+    if (sequence.kind==='shutter') {
+      sequence.lift={from:sequence.progress,time:performance.now()}
+      return
+    }
+    if (sequence.mode==='talk') return playMini(false)
+    const m=game.miniGame
+    if (sequence.mode==='result') return m.status==='won'?finishMini(true):playMini(true)
+    if (m.id==='ultra_kaiju') miniAction('battle')
+    if (m.id==='shin_action') miniAction('wave')
+    if (m.id==='dora_delivery') {
+      sequence.space=true
+      miniAction('hold',true)
+    }
+    return
+  }
+  if (sequence.mode!=='play') return
+  const m=game.miniGame, index=['1','2','3'].indexOf(event.key)
+  if (index>=0 && m.id==='dora_cloud') miniAction('serve',dishes[index])
+  if (m.id==='shin_action') {
+    if (index>=0) miniAction('lane',index)
+    if (event.key==='ArrowLeft' || event.key==='ArrowRight') {
+      event.preventDefault()
+      miniAction('lane',Math.min(2,Math.max(0,m.lane+(event.key==='ArrowLeft'?-1:1))))
+    }
+  }
+}
+
+// 释放空格时保留仍按下的飞行指针。event 为键盘抬起事件。
+function keyUp(event) {
+  if (event.code==='Space' && sequence?.mode==='play' && sequence.space) {
+    sequence.space=false
+    miniAction('hold',sequence.pointer!==null)
+  }
+}
+
+// 恢复前台时平移玩法计时起点，排除后台停留时间。无参数。
+function thaw() {
+  if (sequence?.frozen && !document.hidden) {
+    sequence.start+=performance.now()-sequence.frozen
+    sequence.frozen=null
+  }
 }
 
 // 在手势内同步创建声音通道，解析页面按钮。event 为店铺内的点击事件。
@@ -627,13 +1019,20 @@ async function click(event) {
       if (!['true','false'].includes(arg)) throw Error('外卖选项无效 '+arg)
       arg=arg==='true'
     }
-    dispatch(button.name,arg)
+    if (sequence) stageClick(button.name,arg)
+    else dispatch(button.name,arg)
   }
   await unlock
 }
 
 // 切出窗口时冻结营业，回到页面后由玩家主动继续。无参数。
 function pause() {
+  if (sequence?.mode==='play' && !sequence.frozen) {
+    sequence.frozen=performance.now()
+    sequence.pointer=null
+    sequence.space=false
+    if (game.miniGame.rising) act(game,'cameoInput',{action:'hold',arg:false})
+  }
   if (running()) {
     dispatch('pause')
     sound.update(game.tick/hz,false,false)
@@ -643,13 +1042,15 @@ function pause() {
 // 切换标签页也触发暂停，避免后台时间计入营业。无参数。
 function visibility() {
   if (document.hidden) pause()
+  else if (document.hasFocus()) thaw()
 }
 
 // 驱动固定步长模拟与音频排程，标题只在六帧动画变化时重绘。无参数。
 function frame() {
   const now=performance.now()
-  if (running() && step(now)) present(now)
-  if (game.screen==='title' && titleFrame!==Math.floor(now*6/1000)) {
+  if (sequence) animateStage(now)
+  else if (running() && step(now)) present(now)
+  else if (game.screen==='title' && titleFrame!==Math.floor(now*6/1000)) {
     titleFrame=Math.floor(now*6/1000)
     draw(game,sound,effects,now)
   }
@@ -661,6 +1062,13 @@ function frame() {
 }
 
 shop.addEventListener('click',click)
+article.addEventListener('pointerdown',press)
+article.addEventListener('pointermove',move)
+article.addEventListener('pointerup',release)
+article.addEventListener('pointercancel',release)
+window.addEventListener('keydown',keyDown)
+window.addEventListener('keyup',keyUp)
+window.addEventListener('focus',thaw)
 window.addEventListener('resize',resize)
 window.addEventListener('blur',pause)
 document.addEventListener('visibilitychange',visibility)

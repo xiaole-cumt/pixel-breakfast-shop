@@ -1,6 +1,9 @@
 import {use,box,cut,line,oval,grain,glint,stamp} from '../art/pixels.mjs'
 import {lights,ink,paper,wood,navy,gold,red,green,orange} from '../art/palette.mjs'
 import {boat,calico,flower,food,fryer,guest,giftHeart,skillet,steam,tool} from '../art/sprites.mjs'
+import {cameo,trophy} from '../art/cameoSprites.mjs'
+import {visitors,trophies} from '../core/cameos.mjs'
+import {drawIntro,drawShutter,drawSleep,drawMiniGame} from './cutscenes.mjs'
 import {guests,recipes} from '../core/config.mjs'
 import {missing,hz,canClose,regularHint} from '../core/engine.mjs'
 import {recipe,regularTicket} from '../core/market.mjs'
@@ -448,16 +451,40 @@ function riderBoard(g,f,lined) {
   label(time+(d.lined?' · 有衬':''),x+62,y+20,9,wood)
   cord(x+6,y+25,packing?(now-d.packStart)/(d.packEndTick/hz-d.packStart):1)
 }
+// 绘制等餐或离场的街坊。g 为店铺，order 为街坊单，f 为动画帧，pose 为动作，dx 为离场位移。
+function customer(g,order,f,pose='idle',dx=0) {
+  const x=ticket(order.slot)[0]+dx, y=guestTop(g,order.slot)
+  if (order.cameo) {
+    // 有木牌时缩小立绘，首格避开纸船，中间两格避开店名和旧票。
+    const center=x+[62,44,64,54][order.slot]
+    cameo(order.cameo,center,y,f,y===4?1:2)
+  } else guest(order.guest,x+38,y,f,pose)
+}
+
+// 在空票位并排画成交立绘和两行对白。order 为已交付的奇遇单，f 为动画帧。
+function cameoReply(order,f) {
+  const [x,y]=ticket(order.slot), text=order.cameoLine
+  const mid=Math.ceil(text.length/2)
+  const split=text[mid]==='，'?mid+1:mid
+  cut(x-2,y+5,82,30,ink,4)
+  cut(x-1,y+6,80,28,cream,3)
+  for (let i=0;i<4;i++) box(x+78+i,y+16+i,1,7-2*i,cream)
+  label(text.slice(0,split),x+39,y+15,8)
+  label(text.slice(split),x+39,y+25,8)
+  cameo(order.cameo,x+95,y+9,f,1,true)
+}
+
 // 绘制票夹与一份订单。g 是店铺，order 是订单，f 是动画帧。
 function orderSlip(g,order,f) {
   const [x,top,w,h]=ticket(order.slot)
   const ready=!missing(g,order).length, y=top-(ready?f%2:0)
   const remain=order.expires-g.tick/hz, rush=remain<=8
-  guest(order.guest,x+38,guestTop(g,order.slot),f)
+  customer(g,order,f)
   cut(x,y,w,h,ink)
   cut(x+1,y+1,w-2,h-2,ready?gold:'#c89868')
   cut(x+3,y+3,w-6,h-6,ready?'#fff7c9':cream)
-  label(guests[order.guest].name,x+17,y+11,10)
+  const name=order.cameo?visitors[order.cameo].name.slice(-2):guests[order.guest].name
+  label(name,x+17,y+11,10)
   label(ready?'交付':'备餐',x+17,y+23,8,ready?'#136f4b':'#916246')
   // 赠品追加在原单后，探店免单则对应原有的那杯豆浆。
   const triple=order.dishes.length===3
@@ -568,13 +595,19 @@ function storefront(g,f,phase,effects,lined) {
     box(24*j,65,2,36,'#5b312b')
     box(24*j+3,65,1,36,'#995d42')
   }
+  // 交付特效仅持续 0.4 秒，空票位用成交时刻保留两秒对白，新单优先。
+  const replies=[]
+  for (const o of g.orders) if (o.cameo && o.status==='served' && g.tick/hz-o.servedAt<2)
+    replies[o.slot]=o
   for (const e of effects) if ((e.kind==='serve' || e.kind==='leave') && e.order.guest) {
+    if (e.kind==='serve' && e.order.cameo) continue
     const n=Math.floor((g.tick-e.tick)/4)
-    guest(e.order.guest,ticket(e.order.slot)[0]+38+n*4,guestTop(g,e.order.slot),f,e.kind)
+    customer(g,e.order,f,e.kind,n*4)
   }
   for (const [i,o] of g.slots.entries()) {
     const [x,y,w,h]=ticket(i)
     if (o) orderSlip(g,o,f)
+    else if (replies[i]) cameoReply(replies[i],f)
     else {
       cut(x,y+3,w,h-6,'#542d2b')
       cut(x+1,y+4,w-2,h-8,'#693a30')
@@ -593,6 +626,13 @@ function storefront(g,f,phase,effects,lined) {
     label('提前收摊',414,43,12)
   } else if (g.shop.deliveryOpen) riderBoard(g,f,lined)
   if (g.shop.regular==='岚') flower(g.shop.table?124:18,60,f)
+  // 窗台两侧各留一块短木托，左侧托板下沿高于旧票和纸船。
+  for (const id of g.cameos.trophies) if (id!=='sticker') {
+    const x=id==='doorCharm'?4:460
+    box(x-3,19,22,3,wood)
+    box(x-2,19,20,1,honey)
+    trophy(id,x,3)
+  }
   if (g.day===2 && g.pinned && !hint) {
     if (g.boat) boat(6,39,2)
     else {
@@ -807,8 +847,11 @@ function business(g,f,sound,effects,lined) {
   storefront(g,f,phase,effects,lined)
   counter(104,phase===2)
   for (const [key,area] of Object.entries(stoves(g))) station(g,key,area,f,phase===2,effects)
+  if (g.cameos.trophies.includes('sticker')) trophy('sticker',4,108)
   shelf(g,sound,effects)
 }
+// 过场与营业画面共用像素画笔和高清文字队列。
+const art={sky,cloud,street,house,lamp,bamboo,tile,label}
 // 创建双分辨率渲染器。canvas 是页面显示画布。
 export function createRenderer(canvas) {
   const world=document.createElement('canvas')
@@ -816,11 +859,21 @@ export function createRenderer(canvas) {
   world.height=height
   const ctx=world.getContext('2d'), out=canvas.getContext('2d')
   if (!ctx || !out) throw Error('无法创建游戏画布 2D 上下文')
-  // 按物理像素输出中文与等宽数字。g 为店铺，sound 为音频，effects 为短动画，time 为标题页毫秒时间，lined 为内衬选择。
-  return function draw(g,sound,effects,time,lined=false) {
+  // 渲染当前画面。g 为店铺，sound 为音频，effects 为短动画，time 为毫秒时钟，lined 为内衬选择。
+  // scene 为过场参数，kind 指定类型，act 为幕号，ms 为已过毫秒，progress 为开门比例，wave 为放波帧数。
+  return function draw(g,sound,effects,time,lined=false,scene=null) {
     use(ctx)
     labels.length=0
-    if (g.screen==='title') cover(Math.floor(time*6/1000),sound)
+    if (scene?.kind==='intro') drawIntro(scene.act,scene.ms,art)
+    else if (scene?.kind==='sleep') drawSleep(scene.ms,art)
+    else if (scene?.kind==='shutter') {
+      const f=Math.floor(scene.ms*6/1000)
+      business(g,f,sound,effects,lined)
+      drawShutter(scene.progress,f,labels)
+    } else if (scene?.kind==='miniGame' && g.miniGame) drawMiniGame(g.miniGame,time,art,scene.wave)
+    else if (scene) throw Error('当前状态不可绘制过场 '+scene.kind)
+    else if (g.miniGame) drawMiniGame(g.miniGame,time,art)
+    else if (g.screen==='title') cover(Math.floor(time*6/1000),sound)
     else business(g,Math.floor(g.tick/10),sound,effects,lined)
     const scale=canvas.width/width
     out.imageSmoothingEnabled=false
@@ -934,15 +987,18 @@ const choiceIcons={
 }
 const choiceColors={k:ink,h:cream,g:'#54b7a4',j:jade,w:wood,y:gold,o:orange,r:red,s:rust}
 
-// 绘制手账插图。canvas 是插图画布，id 为菜号、消息选项、合照或纸船标记。
+// 绘制手账或奇遇插图。canvas 为插图画布，id 为菜品、选项、合照、纸船、摆件或访客编号。
 export function illustration(canvas,id) {
-  canvas.width=id==='album'?288:16
-  canvas.height=id==='album'?110:id==='boat'?10:16
+  const portrait=Object.hasOwn(visitors,id)
+  canvas.width=portrait?34:id==='album'?288:16
+  canvas.height=portrait?34:id==='album'?110:id==='boat'?10:16
   const ctx=canvas.getContext('2d')
   if (!ctx) throw Error('无法创建插图画布 '+id)
   use(ctx)
   if (id==='album') streetPhoto(ctx)
   else if (id==='boat') boat(0,0)
+  else if (portrait) cameo(id,id==='dora'?16:13,id==='dora'?8:6,0)
+  else if (Object.hasOwn(trophies,id)) trophy(id,0,0)
   else if (Object.hasOwn(choiceIcons,id)) stamp(1,1,choiceIcons[id],choiceColors)
   else if (Object.hasOwn(recipes,id)) food(id,0,0)
   else throw Error('插图编号无效 '+id)

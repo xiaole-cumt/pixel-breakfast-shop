@@ -1,6 +1,7 @@
 import {days, guests, recipes, upgrades} from './config.mjs'
 import {goods,newShop,recipe,draft,preview,regulars,regularTicket,saleTag,validateShop} from './market.mjs'
 import {ordinarySeed,eventTicket,forecast,validateEvent} from './events.mjs'
+import {cameoAt,newCameos,validateCameos,serveCameo,completeCameo,createMiniGame,miniInput,advanceMiniGame} from './cameos.mjs'
 import {hz,fail,emit,missing,recordMiss,take,receive,channels,updateChannels,tableBlocked,
   groups,serveGroup,answer,pack,handoff} from './orders.mjs'
 
@@ -48,19 +49,21 @@ function morning(day,shop,event,sale) {
 // 创建全新店铺。seed 为首日无符号整数种子，无参使用平常日校准路线。
 export function createGame(seed=ordinarySeed) {
   return {...morning(1,newShop(),{seed,eventId:'plain',choice:null},null), screen:'title', pages:[], upgrade:'none', pinned:false,
-    boat:false, events:[]}
+    boat:false, cameos:newCameos(), miniGame:null, events:[]}
 }
 // 导出已确认的晨前计划和历史账页。g 是尚未开门的店铺。
 export function exportSave(g) {
-  if (g.screen!=='prep' || g.day<2) fail(g,'存档仅限已确认的晨前计划')
-  const {day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale}=g
+  if (g.screen!=='prep' || g.day<2 || g.miniGame) fail(g,'存档仅限已确认的晨前计划')
+  const {day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale,cameos}=g
   validateEvent(day,g,true)
-  return JSON.stringify({version:4,day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale})
+  validateCameos(cameos)
+  return JSON.stringify({version:5,day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale,cameos})
 }
 // 从存档重建晨前进度，不重放采购与音效。json 是导出的存档字符串。
 export function restoreGame(json) {
-  const {version,day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale}=JSON.parse(json)
-  if (![2,3,4].includes(version) || !Number.isSafeInteger(day) || day<2 || !Array.isArray(pages) || pages.length!==day-1)
+  const save=JSON.parse(json)
+  const {version,day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale}=save
+  if (![2,3,4,5].includes(version) || !Number.isSafeInteger(day) || day<2 || !Array.isArray(pages) || pages.length!==day-1)
     throw Error('存档版本、日序或账页数量错误')
   if (!['B','M'].includes(prep) || !Object.hasOwn(upgrades,upgrade) ||
       typeof pinned!=='boolean' || typeof boat!=='boolean') throw Error('存档晨前计划错误')
@@ -81,12 +84,14 @@ export function restoreGame(json) {
   validateShop(shop,day)
   if (shop.group!==null && !groups[shop.group].prep.includes(prep)) throw Error('存档团单预制错误')
   // 旧存档的已确认当天没有事件，不补抽，也不改变已结算的红签优惠。
-  const event=version===4?{seed,eventId,choice}:{seed:ordinarySeed,eventId:'plain',choice:null}
-  const tag=version===4?sale:shop.milkSale?'milk':null
+  const event=version>=4?{seed,eventId,choice}:{seed:ordinarySeed,eventId:'plain',choice:null}
+  const tag=version>=4?sale:shop.milkSale?'milk':null
   if ((tag!==null && tag!=='milk' && !Object.hasOwn(goods,tag)) || (tag==='milk')!==shop.milkSale)
     throw Error('存档红签错误 '+tag)
   if (event.eventId!=='plain' && event.eventId===pages.at(-1).eventId) throw Error('存档连续重复特殊牌')
-  return {...morning(day,shop,event,tag),screen:'prep',pages,prep,upgrade,pinned,boat,events:[]}
+  const cameos=version<5 && !Object.hasOwn(save,'cameos')?newCameos():save.cameos
+  validateCameos(cameos)
+  return {...morning(day,shop,event,tag),screen:'prep',pages,prep,upgrade,pinned,boat,cameos,miniGame:null,events:[]}
 }
 // 校验已挂牌菜品库存。g 为店铺。
 function check(g) {
@@ -181,6 +186,8 @@ function resolve(g) {
     if (row.table?g[tableKey]!==null:slot<0) fail(g,'票位溢出 '+row.id)
     const patience=row.table?36:guests[row.guest].patience+(g.day>=3?row.extraTime:0)
     const o={...row,slot,status:'waiting',expires:now+patience}
+    const cameo=cameoAt(g.day,row)
+    if (cameo) o.cameo=cameo
     if (row.table) g[tableKey]=o
     else g.slots[slot]=o
     g.orders.push(o)
@@ -194,6 +201,12 @@ function resolve(g) {
 export function advance(g,frames) {
   if (!Number.isSafeInteger(frames) || frames<0) fail(g,'时钟非法帧数 '+frames)
   check(g)
+  if (g.miniGame) {
+    const {phase}=g.miniGame
+    advanceMiniGame(g.miniGame,frames)
+    if (phase==='block' && g.miniGame.phase==='charge' && g.miniGame.status==='playing') emit(g,'timerBeep')
+    return
+  }
   if (g.paused) return
   for (let i=0;i<frames && g.screen==='open';i++) {
     g.tick++
@@ -249,25 +262,69 @@ function deliver(g,id) {
     if (g.day===2) g.boat=g.pinned && g.prepared
   }
   receive(g,order,order.table?'table':'street',order.bonus)
+  if (order.cameo) {
+    const {line,unlocked}=serveCameo(g.cameos,order.cameo)
+    order.cameoLine=line
+    if (unlocked) emit(g,'cameoUnlock',{story:unlocked})
+  }
   return true
 }
 // 丢弃本日结果，从开门前的店面重建同一早晨。g 为账本或合照页的店铺。
 export function replayDay(g) {
-  if (g.day<3 || !['ledger','album'].includes(g.screen) || g.pages.length!==g.day || !g.openingPlan)
+  if (g.miniGame || g.day<3 || !['ledger','album'].includes(g.screen) || g.pages.length!==g.day || !g.openingPlan)
     fail(g,'当前不可重玩今天')
-  const {shop,sale,prep,seed,eventId,choice}=g.openingPlan
+  const {shop,sale,prep,seed,eventId,choice,cameos}=g.openingPlan
   const fresh=morning(g.day,shop,{seed,eventId,choice},sale)
   g.pages.pop()
-  Object.assign(g,fresh,{screen:'prep',prep,events:[]})
+  Object.assign(g,fresh,{screen:'prep',prep,cameos,events:[]})
+}
+// 处理奇遇弹窗操作。g 为店铺，action 为指令，arg 为剧情编号或含 action、arg 的玩法输入。
+function cameoAction(g,action,arg) {
+  const m=g.miniGame, c=g.cameos
+  if (!m) {
+    if (action==='startCameo') {
+      if (!['ledger','review','album','evening'].includes(g.screen) || !c.pendingQueue.length ||
+          (arg!==undefined && arg!==c.pendingQueue[0])) fail(g,'不可开始非队首奇遇')
+      return g.miniGame=createMiniGame(c.pendingQueue[0])
+    }
+    if (action==='replayCameo') {
+      if ((!g.paused && !['title','prep'].includes(g.screen)) || !c.completed.includes(arg))
+        fail(g,'只可在图鉴重玩已通关奇遇')
+      return g.miniGame=createMiniGame(arg)
+    }
+    fail(g,'尚未开始奇遇 '+action)
+  }
+  if (action==='cameoInput') {
+    if (typeof arg?.action!=='string') fail(g,'奇遇输入缺少动作')
+    const hit=miniInput(m,arg.action,arg.arg)
+    if (hit) {
+      if (arg.action==='transform') emit(g,'henshin')
+      if (arg.action==='wave') emit(g,'actionWave')
+      if (arg.action==='block' || arg.action==='beam') emit(g,arg.action)
+      if (arg.action==='hold' && arg.arg) emit(g,'copter')
+    }
+    return hit
+  }
+  if (action==='retryCameo' && m.status==='lost') return g.miniGame=createMiniGame(m.id)
+  if (action==='exitCameo') { g.miniGame=null; return }
+  if (action==='completeCameo') {
+    if (arg!==undefined && arg!==m.id) fail(g,'奇遇编号不符')
+    const reward=completeCameo(c,m)
+    g.miniGame=null
+    return reward
+  }
+  fail(g,'奇遇中禁止 '+action)
 }
 // 处理玩家指令。g 是店铺，action 是动作，arg 是菜号、票号、工位或选项。
 export function act(g,action,arg) {
   check(g)
+  if (g.miniGame || ['startCameo','replayCameo','cameoInput','retryCameo','exitCameo','completeCameo'].includes(action))
+    return cameoAction(g,action,arg)
   if (action==='replayDay') return replayDay(g)
   if (action==='close' && g.pages.length===g.day) fail(g,'账页重复结账')
   switch (g.screen) {
     case 'title':
-      if (action==='begin') { g.screen='prep'; emit(g,'door'); return }
+      if (action==='begin') { g.cameos.introSeen=true; g.screen='prep'; emit(g,'door'); return }
       break
     case 'prep':
       if (action==='choose' && ['B','M'].includes(arg)) {
@@ -280,7 +337,7 @@ export function act(g,action,arg) {
         if (g.day>=3) {
           validateEvent(g.day,g,true)
           const {shop,sale,prep,seed,eventId,choice}=g
-          g.openingPlan={shop:structuredClone(shop),sale,prep,seed,eventId,choice}
+          g.openingPlan={shop:structuredClone(shop),cameos:structuredClone(g.cameos),sale,prep,seed,eventId,choice}
         }
         prepare(g,g.prep)
         if (g.shop.extra!==null) {
@@ -343,7 +400,8 @@ export function act(g,action,arg) {
           g.screen='album'
           emit(g,'photo')
         } else enterEvening(g)
-        return
+        // 返回待演剧情供界面弹窗，未开始的剧情保留到下一晚。
+        return g.cameos.pendingQueue[0]
       }
       break
     case 'story':
