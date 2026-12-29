@@ -1,4 +1,5 @@
 import {visitors} from './cameos.mjs'
+import {syncHonors} from './honors.mjs'
 
 export const stakes={
   practice:{name:'亲友练习局',stake:0,entry:0,cap:0},
@@ -6,9 +7,10 @@ export const stakes={
   medium:{name:'老街中局',stake:5,entry:15,cap:60},
   high:{name:'茶室大局',stake:10,entry:30,cap:120}
 }
-const notes={deposit:'存钱',withdraw:'取钱',borrow:'借款',repay:'还款',
-  depositInterest:'存息',debtInterest:'借息',cards:'斗地主',mahjong:'麻将',
+const rewardNotes={honor:'荣誉赏金',catTip:'招财猫小费',heroBonus:'护街红包',comboTip:'连击小费',
   nian_battle:'年兽赏金',firecrackers:'炮仗红包',lantern_riddles:'灯谜赏钱',pitch_pot:'投壶雅礼'}
+const notes={deposit:'存钱',withdraw:'取钱',borrow:'借款',repay:'还款',
+  depositInterest:'存息',debtInterest:'借息',cards:'斗地主',mahjong:'麻将',...rewardNotes}
 
 // 建立独立的钱庄账户。无参数。
 export function newFinance() {
@@ -50,6 +52,7 @@ export function validateFinance(f,day) {
 function post(g,kind,amount,cash,deposit,debt,note=notes[kind]) {
   const f=g.finance
   const row={day:g.day,kind,amount,note,cashAfter:money(walletCash(g)+cash)}
+  money(row.cashAfter+deposit)
   const next={cashAdjust:money(f.cashAdjust+cash),deposit,debt,ledger:[...f.ledger.slice(-23),row]}
   validateFinance(next,g.day)
   Object.assign(f,next)
@@ -61,24 +64,32 @@ export function transact(g,kind,amount) {
   if (money(amount)<=0) throw Error('金融金额必须为正整数')
   const {deposit,debt}=g.finance
   if ((kind==='deposit' || kind==='repay') && amount>walletCash(g)) throw Error('现钱不足')
+  let row
   switch (kind) {
-    case 'deposit': return post(g,kind,-amount,-amount,deposit+amount,debt)
+    case 'deposit':
+      row=post(g,kind,-amount,-amount,deposit+amount,debt)
+      break
     case 'withdraw':
       if (amount>deposit) throw Error('存折余额不足')
-      return post(g,kind,amount,amount,deposit-amount,debt)
+      row=post(g,kind,amount,amount,deposit-amount,debt)
+      break
     case 'borrow':
       if (debt+amount>120) throw Error('借款超过120文上限')
-      return post(g,kind,amount,amount,deposit,debt+amount)
+      row=post(g,kind,amount,amount,deposit,debt+amount)
+      break
     case 'repay':
       if (amount>debt) throw Error('还款超过欠款')
-      return post(g,kind,-amount,-amount,deposit,debt-amount)
+      row=post(g,kind,-amount,-amount,deposit,debt-amount)
+      break
     default: throw Error('未知钱庄业务 '+kind)
   }
+  syncHonors(g)
+  return row
 }
 
 // 记入活动奖励。g 为店铺，kind 为活动编号，amount 为奖励文数。
 export function creditReward(g,kind,amount) {
-  if (!['nian_battle','firecrackers','lantern_riddles','pitch_pot'].includes(kind) || money(amount)<=0)
+  if (typeof kind!=='string' || !Object.hasOwn(rewardNotes,kind) || money(amount)<=0)
     throw Error('金融奖励错误')
   return post(g,kind,amount,amount,g.finance.deposit,g.finance.debt)
 }
@@ -130,5 +141,8 @@ export function settleRound(g,state,kind,units) {
   if (stake) post(g,kind,amount,amount,g.finance.deposit,g.finance.debt,notes[kind]+' · '+stakes[state.level].name)
   state.settled=true
   state.amount=amount
+  // 练习局底注为零，按阵营或胡牌的净倍数判胜。
+  if (units>0) g.honors.stats[kind==='cards'?'doudizhuWins':'mahjongWins']++
+  syncHonors(g)
   return amount
 }

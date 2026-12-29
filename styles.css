@@ -511,3 +511,74 @@ article[data-view="parlor"] {
 .round-result h2,.round-result .row { margin:0 }
 .round-result strong { color:#ffdb72; font-size:3.25cqw }
 .round-result button { min-width:18cqw }
+
+/* 窗口上沿的提示不拦截鼠标和触屏。教学时给第一行话术留出空间。 */
+.honor-banner { position:absolute; inset:0 0 auto; width:100%; pointer-events:none; z-index:5 }
+.honor-banner[hidden] { display:none }
+.honor-banner.guided { top:3.75cqw }
+#actions button[name="skipTutorial"] {
+  color:#fff1ca; background:#40242be6; border:.35cqw solid #efc173;
+  font-size:2.05cqw; box-shadow:inset 0 -.5cqw #281924;
+}
+#actions button[name="skipTutorial"]:hover { color:#ffda60; background:#6e3830 }
+#actions button[name="petCat"]:hover { background:transparent; box-shadow:inset 0 0 0 .35cqw #ffdd808f }
+#actions button[name="gallery"] { letter-spacing:0 }
+#actions button[name="gallery"]::before,#actions button[name="gallery"]::after { margin:0 .42cqw }
+#actions button[name="honors"] {
+  color:#ffe797; background:#8b302a; font-size:2.25cqw; border:.38cqw solid #472532;
+  box-shadow:inset 0 0 0 .28cqw #f3ba57,inset 0 -.75cqw #632531;
+}
+#actions button[name="honors"]:hover { background:#ac4130 }
+button[name="honors"] { position:relative }
+.honor-count {
+  position:absolute; top:-1.05cqw; right:-.9cqw; min-width:3.2cqw; padding:0 .45cqw;
+  background:#c52422; color:#fff; border:.24cqw solid #ffe5a6; border-radius:2cqw;
+  font:900 1.85cqw/2.7cqw Consolas,monospace; box-shadow:0 .28cqw #582827;
+}
+.options { gap:.85cqw }
+.options button { min-width:0; padding-inline:1cqw; flex:1 }
+
+/* 两列六排同时可见，锁定、待领和已领分别用灰、金、青三色。 */
+article[data-view="honors"] {
+  width:94cqw; padding:1.8cqw 2.7cqw 2.2cqw; line-height:1.22;
+  background:#fff1d2; font-variant-numeric:tabular-nums;
+}
+article[data-view="honors"] header button,.jukebox button,.honor-grid button {
+  min-height:4.4cqw; min-width:0; padding:.25cqw .7cqw; font-size:1.73cqw;
+}
+article[data-view="honors"] header button { min-width:12cqw }
+.jukebox {
+  display:grid; grid-template-columns:auto 1fr; align-items:center; gap:1.3cqw;
+  background:#704131; margin:1cqw 0; padding:.65cqw 1cqw .9cqw; color:#ffe294;
+}
+.jukebox button { color:#562e28 }
+.honor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.56cqw 1cqw }
+.honor-grid section {
+  display:grid; grid-template-columns:4.4cqw 1fr 11cqw; align-items:center; gap:.8cqw;
+  height:5.75cqw; padding:0 .7cqw; text-align:left; background:#f3e2c6; color:#6a5043;
+  border:.2cqw solid #ceae8a; box-shadow:inset 0 .21cqw #fff9e4;
+}
+.honor-grid svg { width:4.1cqw; height:4.6cqw }
+.honor-grid small { font-size:1.48cqw; margin-top:.22cqw }
+.honor-grid [data-state="ready"] { background:#ffe59d; border-color:#c27627; color:#8d2f20 }
+.honor-grid button:enabled { background:#ffc04f; color:#632b21 }
+.honor-grid [data-state="claimed"] { background:#dce8cf; border-color:#7f9f79; color:#245351 }
+.honor-grid [data-state="claimed"] button { background:transparent; border-color:transparent; color:#245351 }
+
+/* 首日晚间的红金急报和护街回礼。 */
+article[data-view="rescue"],article[data-view="destinations"] { width:78cqw; padding:3.2cqw 4cqw }
+.ribbon {
+  display:inline-block; margin-bottom:1.6cqw; padding:.55cqw 3cqw;
+  color:#ffdf82; background:#952d26; border-block:.26cqw solid #d67d32;
+  box-shadow:0 .4cqw #64282a; letter-spacing:.28cqw;
+}
+.appeal {
+  display:flex; align-items:center; gap:1cqw; text-align:left; padding:0 1.7cqw;
+  line-height:1.65; background:#f6d8a0; border-left:.6cqw solid #a32d28;
+}
+.appeal canvas { flex:none; width:11cqw; background:#f4bb69; border:.35cqw solid #853d2f }
+.bounty { font-size:2.15cqw; color:#952d26; margin:1.6cqw 0 }
+article[data-view="rescue"] .primary { background:#a12c22; color:#ffeb9f; box-shadow:inset 0 .3cqw #df6840,0 .4cqw #652634 }
+article[data-view="rescue"] .primary:hover { background:#bc3f26 }
+.destinations { display:grid; grid-template-columns:1fr 1fr; gap:1.2cqw; margin-top:2cqw }
+.destinations .primary,.destinations button:last-child:nth-child(2) { grid-column:1/-1 }

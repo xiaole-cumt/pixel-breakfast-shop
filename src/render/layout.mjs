@@ -4,7 +4,7 @@ import {visitors} from '../core/cameos.mjs'
 import {tableBlocked,tooLateToPack} from '../core/orders.mjs'
 
 export const width=480, height=270
-export const tableSign=[12,28,108,32], tableSignB=[128,28,108,32]
+export const tableSign=[12,32,108,32], tableSignB=[128,28,108,32]
 export const blueSign=[244,28,108,32], riderSign=[360,28,108,32]
 export const riderMain=[360,28,72,32], riderSide=[432,28,36,32]
 
@@ -21,6 +21,13 @@ export const titleSound=[[171,222,65,34],[244,222,65,34]]
 export const festivalSwitch=[64,222,101,34], festivalGate=[315,222,101,34]
 export const bookSound=[[374,222,32,40],[408,222,32,40]]
 export const pause=[442,222,34,40], close=riderSign
+export const skipGuide=[396,23,78,32]
+
+// 让猫与触摸区共用位置，开桌或挂旧票后挪到上窗框。g 为当前店铺。
+export function catArea(g) {
+  if (g.screen==='title') return [377,151,63,60]
+  return g.shop.table || (g.day===2 && g.pinned)?[89,0,32,32]:[10,28,36,32]
+}
 
 // 返回固定票位的矩形。slot 为从零开始的票夹序号。
 export function ticket(slot) {
@@ -32,11 +39,13 @@ export function customerName(order) {
   return order.cameo?visitors[order.cameo].name:guests[order.guest].name
 }
 
-// 按实际可执行的动作生成热区。g 为店铺，sound 为音频控制器，lined 表示本单勾选内衬。
-export function controls(g,sound,lined=false) {
+// 生成热区。g 为店铺，sound 为音频控制器，lined 表示是否加衬，guide 为当前教学提示。
+export function controls(g,sound,lined=false,guide=null) {
   const list=[]
   // 添加可操作的矩形。rect 为坐标与宽高，label 为读屏文案，action 和 arg 为指令及参数。
   function add(rect,label,action,arg) {
+    if (guide?.rect && !['pause','skipTutorial','toggle','petCat'].includes(action) &&
+        (action!==guide.action || arg!==guide.arg)) return
     const [x,y,w,h]=rect
     if (w<32 || h<32 || x<0 || y<0 || x+w>width || y+h>height)
       throw Error('第'+g.day+'天 '+g.tick/hz+'秒 热区越界 '+label)
@@ -46,15 +55,19 @@ export function controls(g,sound,lined=false) {
   const tiles=g.screen==='title'?titleSound:bookSound
   if (g.screen==='title') {
     add(shutter,'拉开卷帘门','begin')
-    add([77,190,104,32],'老街茶室','parlor','lobby')
-    add([186,190,108,32],'奇遇图鉴','gallery')
-    add([299,190,104,32],'老街钱庄','parlor','bank')
+    add([44,190,78,32],'老街茶室','parlor','lobby')
+    add([126,190,78,32],'奇遇图鉴','gallery')
+    add([208,190,78,32],'老街钱庄','parlor','bank')
+    const count=g.honors.unlocked.length-g.honors.claimed.length
+    add([290,190,82,32],'荣誉墙'+(count?'，'+count+' 项待领':''),'honors')
     add(festivalSwitch,'过大年：'+(g.festival.enabled?'开':'关'),'toggleFestival')
     if (g.festival.enabled) add(festivalGate,'新春庙会','festival')
   }
+  add(catArea(g),'摸摸三花猫','petCat')
   add(tiles[0],'音乐'+(sound.music?'开':'关'),'toggle','music')
   add(tiles[1],'音效'+(sound.effects?'开':'关'),'toggle','effects')
   if (g.screen==='title') return list
+  if (guide && guide.step!=='done') add(skipGuide,'跳过引导','skipTutorial')
   add(pause,'暂停 / 配方','pause')
   if (canClose(g)) add(close,'提前收摊','close')
   for (const o of [...g.slots,g.tableOrder,g.tableOrderB]) if (o) {

@@ -14,6 +14,21 @@ const festivalMelody=[
   [76,0,79,81,84,81,79,0], [81,79,76,74,72,0,67,69],
   [72,74,76,79,81,84,81,79], [76,74,72,0,67,69,72,0]
 ]
+const bpm={morning:92,festival:108,teahouse:96,night:78}
+// 茶室的弱拍稍往后靠，留出木贝斯应答的空隙。
+const teaMelody=[
+  [0,67,0,72,0,0,69,0], [64,0,0,62,64,0,0,0],
+  [0,69,0,72,0,76,0,0], [74,0,0,0,0,69,67,0],
+  [0,64,67,0,0,74,0,0], [72,0,0,76,0,0,79,0],
+  [0,76,0,72,74,0,0,69], [67,0,0,62,0,0,0,0]
+]
+// 夜话用高音区的短句与低音长音交错。
+const nightMelody=[
+  [84,0,0,88,86,0,0,0], [81,0,0,0,79,0,84,0],
+  [88,0,0,91,0,88,0,0], [86,0,0,0,0,0,79,0],
+  [83,0,0,86,91,0,0,0], [93,0,91,0,88,0,0,0],
+  [86,0,0,81,84,0,88,0], [86,0,0,0,79,0,0,0]
+]
 // 将 MIDI 音高 n 转成赫兹。
 function hz(n) { return 440*2**((n-69)/12) }
 
@@ -23,6 +38,7 @@ export class SoundEngine {
     this.music=true
     this.effects=true
     this.festival=false
+    this.track='auto'
     this.ctx=null
     this.weather=null
     this.weatherSource=null
@@ -59,15 +75,30 @@ export class SoundEngine {
     }
     return this.ctx.resume()
   }
-  // 从首拍切换曲目，解锁前只记选择。on 为是否启用贺岁曲。
+  // 解析当前实播曲目，自动模式跟随庙会开关。无参数。
+  get activeTrack() {
+    if (this.track!=='auto') return this.track
+    return this.festival?'festival':'morning'
+  }
+  // 仅在实播曲目变化时从首拍开始。previous 为切换前的实播曲目。
+  restartTrack(previous) {
+    if (!this.ctx || previous===this.activeTrack) return
+    this.beat=0
+    this.next=this.ctx.currentTime+0.05
+  }
+  // 选择点播模式，解锁前只记选择。mode 为自动模式或曲目编号。
+  setTrack(mode) {
+    if (typeof mode!=='string' || (mode!=='auto' && !Object.hasOwn(bpm,mode))) throw Error('音乐盒曲目无效')
+    const previous=this.activeTrack
+    this.track=mode
+    this.restartTrack(previous)
+  }
+  // 切换过大年状态。on 为是否启用庙会，手动点播时保持乐句连续。
   setFestival(on) {
     if (typeof on!=='boolean') throw Error('贺岁音乐开关须为布尔值')
-    if (this.festival===on) return
+    const previous=this.activeTrack
     this.festival=on
-    if (this.ctx) {
-      this.beat=0
-      this.next=this.ctx.currentTime+0.05
-    }
+    this.restartTrack(previous)
   }
   // 切换一条总线。key 为 music 或 effects。
   toggle(key) {
@@ -106,23 +137,24 @@ export class SoundEngine {
     src.start()
     this.weatherSource={kind,src}
   }
-  // 创建短音包络。out 为输出，t 为起点，len 为总时长，v 为峰值，attack 为起音秒数。
-  envelope(out,t,len,v,attack) {
+  // 创建短音包络。out 为输出，t 为起点，len 为总时长，v 为峰值，attack 和 hold 为起音和保持秒数。
+  envelope(out,t,len,v,attack,hold=0) {
     const amp=this.bus(out,0)
     amp.gain.setValueAtTime(0,t)
     amp.gain.linearRampToValueAtTime(v,t+attack)
+    if (hold) amp.gain.linearRampToValueAtTime(v*0.75,t+attack+hold)
     amp.gain.exponentialRampToValueAtTime(0.00001,t+len)
     return amp
   }
-  // 合成乐音或滑音。out 为输出，freq 为频率或滑音节点列，t 为起点，len 为时长，v 为音量，type 为波形，attack 为起音。
-  tone(out,freq,t,len,v,type='sine',attack=0.004) {
+  // 合成乐音或滑音。out 为输出，freq 为频率或滑音节点列，t 为起点，len 为时长，v 为音量，type 为波形，attack 和 hold 为起音和保持秒数。
+  tone(out,freq,t,len,v,type='sine',attack=0.004,hold=0) {
     const osc=this.ctx.createOscillator()
     osc.type=type
     if (Array.isArray(freq)) {
       osc.frequency.setValueAtTime(freq[0],t)
       for (let i=1;i<freq.length;i++) osc.frequency.linearRampToValueAtTime(freq[i],t+i*len/(freq.length-1))
     } else osc.frequency.value=freq
-    osc.connect(this.envelope(out,t,len,v,attack))
+    osc.connect(this.envelope(out,t,len,v,attack,hold))
     osc.start(t)
     osc.stop(t+len)
   }
@@ -153,11 +185,50 @@ export class SoundEngine {
       for (const f of [540,811,1320]) this.tone(out,f,t,0.86,0.055)
     }
   }
+  // 排入切分木贝斯、颤音电钢和刷鼓。t 为起点，bar 为小节号，beat 为节内八分音符序号。
+  teahouseBeat(t,bar,beat) {
+    const chord=chords[bar], note=teaMelody[bar][beat]
+    if (beat%2) t+=0.052
+    if (beat===0 || beat===3 || beat===6) {
+      const bass=hz(chord[0]+(beat===3?7:0))
+      this.tone(this.bgm,bass,t,1.05,0.32,'triangle',0.012)
+      this.tone(this.bgm,bass*2,t,0.19,0.085)
+    }
+    if (beat===1 || beat===5)
+      for (const n of chord.slice(1)) this.key(n,t,0.085,1.1)
+    if (note) {
+      const f=hz(note), vibrato=[f]
+      // 每秒五次轻颤，基频上下浮动约四音分。
+      for (let i=0;i<10;i++) vibrato.push(f*1.0025,f*0.9975)
+      this.tone(this.piano,vibrato,t,2,0.21,'sine',0.03,0.18)
+      this.tone(this.piano,f*2,t,0.48,0.055,'triangle',0.012)
+    }
+    if (beat===2 || beat===6) this.noise(this.bgm,t,2900,0.36,0.085,0.55)
+    if (beat===7) this.noise(this.bgm,t,4300,0.15,0.045)
+  }
+  // 排入八音盒钟琴与低音铺底。t 为起点，bar 为小节号，beat 为节内八分音符序号。
+  nightBeat(t,bar,beat) {
+    const note=nightMelody[bar][beat]
+    if (beat===0) {
+      const bass=hz(chords[bar][0])
+      this.tone(this.bgm,bass,t,3.6,0.21,'sine',0.32,0.85)
+      this.tone(this.bgm,bass*2,t,3.1,0.075,'sine',0.45,0.6)
+    }
+    if (note) {
+      this.tone(this.bgm,hz(note),t,2.3,0.16)
+      this.tone(this.bgm,hz(note)*2.01,t,0.73,0.053)
+      this.tone(this.bgm,hz(note)*3.98,t,0.17,0.025)
+    }
+  }
   // 排入八分音符。t 是音频时间，peak 表示早高峰。
   playBeat(t,peak) {
     const bar=Math.floor(this.beat/8)%8, beat=this.beat%8
     this.beat++
-    if (this.festival) return this.festivalBeat(t,bar,beat)
+    switch (this.activeTrack) {
+      case 'festival': return this.festivalBeat(t,bar,beat)
+      case 'teahouse': return this.teahouseBeat(t,bar,beat)
+      case 'night': return this.nightBeat(t,bar,beat)
+    }
     const chord=chords[bar], note=melody[bar][beat]
     if (beat===0 || beat===4) {
       this.tone(this.bgm,hz(chord[0]),t,1.7,0.38,'sine',0.03)
@@ -174,7 +245,7 @@ export class SoundEngine {
     this.next=Math.max(now,this.next)
     while (this.next<now+0.12) {
       this.playBeat(this.next,peak)
-      this.next+=30/(this.festival?108:92)
+      this.next+=30/bpm[this.activeTrack]
     }
     if (this.peak!==peak) {
       this.peak=peak
@@ -203,6 +274,15 @@ export class SoundEngine {
       for (const [i,f] of notes.entries()) this.tone(out,f,t+delay+i*gap,len,v)
     }
     switch (kind) {
+      case 'meow':
+        this.tone(out,[680,980,740],t,0.48,0.21,'sine',0.06,0.30)
+        return this.tone(out,[680,980,740],t,0.48,0.055,'triangle',0.08,0.26)
+      case 'honorWin': {
+        const chimes=[79,81,84,86,91].map(hz)
+        run(chimes,0.11,1.28,0.19)
+        for (const [i,f] of chimes.entries()) this.tone(out,f*2.7,t+i*0.11,0.42,0.052)
+        return
+      }
       case 'firecracker':
         for (const d of [0,0.052,0.135]) {
           this.noise(out,t+d,3800,0.058,0.62)
