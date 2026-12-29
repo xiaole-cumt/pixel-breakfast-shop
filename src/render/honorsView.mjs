@@ -4,15 +4,16 @@ import {honors,honorProgress} from '../core/honors.mjs'
 import {gold,ink,wood} from '../art/palette.mjs'
 import {glint} from '../art/pixels.mjs'
 import {width} from './layout.mjs'
+import {labPage,tracks} from './labView.mjs'
 import {fortunePage,cardPage,almanacPage,drawShareCard,drawPortraits,downloadCard,copyShare} from './socialView.mjs'
 
 const tabs={
   honors:['🏆 荣誉与音乐盒',honorWall],
   fortune:['🎋 每日求签',fortunePage],
   card:['📤 晒战绩名片',cardPage],
-  almanac:['📖 街坊人物志',almanacPage]
+  almanac:['📖 街坊人物志',almanacPage],
+  lab:['🍳 秘方与点歌',labPage]
 }
-const tracks={auto:'自动',morning:'晨光微风',festival:'喜庆贺岁',teahouse:'茶室悠闲',night:'老街夜话'}
 // 徽章中心的七格点阵依次画出纸袋、纸船、长凳、铺面、钱币等达成条件。
 const badges={
   first_bag:['送出早饭','M1 2h1V0h3v2h1v5H1zM3 1v1h1V1z'],
@@ -32,14 +33,15 @@ const badges={
 // 组合入口的读屏提示，任一待办变化时标题页同步刷新角标。g 为店铺。
 export function honorsLabel(g) {
   const count=g.honors.unlocked.length-g.honors.claimed.length
-  return '老街手账'+(count?'，'+count+' 项荣誉待领':'')+(g.social.fortuneDay!==g.day?'，今日可求签':'')
+  return '老街手账'+(count?'，'+count+' 项荣誉待领':'')+(g.social.fortuneDay!==g.day?'，今日可求签':'')+
+    (g.lab.songDay!==g.day?'，今日有街坊点歌':'')
 }
 
-// 入口只占一个角标，优先显示待领数，没有待领时用红点提醒求签。g 为店铺。
+// 入口优先显示荣誉待领数，其次用红点提醒求签或点歌。g 为店铺。
 export function honorsButton(g) {
   const count=g.honors.unlocked.length-g.honors.claimed.length
   const badge=count?`<b class="honor-count" aria-hidden="true">${count}</b>`:
-    g.social.fortuneDay!==g.day?'<b class="book-dot" aria-hidden="true"></b>':''
+    g.social.fortuneDay!==g.day || g.lab.songDay!==g.day?'<b class="book-dot" aria-hidden="true"></b>':''
   return `<button name="honors" aria-label="${honorsLabel(g)}">📒 老街手账${badge}</button>`
 }
 
@@ -80,7 +82,8 @@ export function honorsPage(g,tab='honors') {
   const {unlocked,claimed}=g.honors
   let buttons=''
   for (const [id,[title]] of Object.entries(tabs)) {
-    const pending=(id==='honors' && unlocked.length>claimed.length) || (id==='fortune' && g.social.fortuneDay!==g.day)
+    const pending=(id==='honors' && unlocked.length>claimed.length) ||
+      (id==='fortune' && g.social.fortuneDay!==g.day) || (id==='lab' && g.lab.songDay!==g.day)
     const dot=pending?'<b class="book-dot" aria-label="有待办"></b>':''
     buttons+=`<button name="switchTab" value="${id}" aria-pressed="${tab===id}">${title}${dot}</button>`
   }
@@ -118,6 +121,16 @@ export function honorsAction(article,g,sound,action,arg) {
     article.innerHTML=honorsPage(g,'fortune')
     article.querySelector('.bamboo').classList.add('shaking')
     article.querySelector('.fortune-slip').focus()
+    return true
+  }
+  if (action==='fulfillSong' || action==='researchRecipe' || action==='toggleRecipe') {
+    const scroll=article.querySelector('.book-page').scrollTop
+    act(g,action,arg)
+    if (action==='fulfillSong') sound.setTrack(g.honors.track)
+    article.innerHTML=honorsPage(g,'lab')
+    article.querySelector('.book-page').scrollTop=scroll
+    const target=action==='fulfillSong'?'[name="switchTab"][value="lab"]':`[name="toggleRecipe"][value="${arg}"]`
+    article.querySelector(target).focus({preventScroll:true})
     return true
   }
   if (action!=='setTrack' && action!=='claimHonor') throw Error('未知手账操作 '+action)

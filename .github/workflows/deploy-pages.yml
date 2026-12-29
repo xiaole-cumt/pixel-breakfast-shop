@@ -28,7 +28,7 @@ jobs:
           node-version: "24"
 
       - name: 运行全部核心与扩展单元测试
-        run: node --test tests/core.test.mjs tests/v02.test.mjs tests/v03.test.mjs tests/v04.test.mjs tests/v05.test.mjs tests/v06_parlor.test.mjs tests/v06_festival.test.mjs tests/v08.test.mjs tests/v09.test.mjs tests/v10.test.mjs tests/v11.test.mjs tests/v12.test.mjs
+        run: node --test tests/core.test.mjs tests/v02.test.mjs tests/v03.test.mjs tests/v04.test.mjs tests/v05.test.mjs tests/v06_parlor.test.mjs tests/v06_festival.test.mjs tests/v08.test.mjs tests/v09.test.mjs tests/v10.test.mjs tests/v11.test.mjs tests/v12.test.mjs tests/v13.test.mjs
 
       - name: 仅组装游戏静态发布目录
         run: |

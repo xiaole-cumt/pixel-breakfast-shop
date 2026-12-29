@@ -7,6 +7,7 @@ import {clock, signed} from './core/format.mjs'
 import {validateFinance, walletCash, creditReward} from './core/finance.mjs'
 import {recordHeroSpotlight, syncHonors, validateHonors} from './core/honors.mjs'
 import {validateSocial} from './core/social.mjs'
+import {validateLab} from './core/recipesLab.mjs'
 import {validateDecor} from './core/decor.mjs'
 import {validateFestival, createFestivalGame, advanceFestival, festivalInput} from './core/festival.mjs'
 import {createNightMarket, advanceNight, nightAction, settleNightMarket} from './core/nightMarket.mjs'
@@ -41,9 +42,11 @@ const firstHonors=saveKey+':firstHonors'
 const firstSocial=saveKey+':firstSocial'
 const firstDecor=saveKey+':firstDecor'
 const firstRush=saveKey+':firstRush'
+const firstLab=saveKey+':firstLab'
+const firstSeed=saveKey+':firstSeed'
 const guidedKey='pixel-breakfast-shop:guided'
 const saved=localStorage.getItem(saveKey)
-const game=saved===null?newShopGame():restoreGame(saved)
+const game=saved===null?firstDayGame():restoreGame(saved)
 if (saved===null) {
   game.cameos.introSeen=localStorage.getItem(introKey)==='true'
   const account=localStorage.getItem(firstAccount)
@@ -76,6 +79,11 @@ if (saved===null) {
     game.rush=JSON.parse(rush)
     validateRush(game.rush,1)
   }
+  const lab=localStorage.getItem(firstLab)
+  if (lab!==null) {
+    game.lab=JSON.parse(lab)
+    validateLab(game.lab,1)
+  }
   syncHonors(game,false)
 }
 const feedback={tutorial:createTutorial(saved!==null || localStorage.getItem(guidedKey)==='true'),juice:createJuice()}
@@ -96,9 +104,12 @@ let gallery=false, sequence=null
 let wall=false, decorOpen=false, spotlight=null
 let effects=[], currentView='', elapsed=0, lastTime=0, titleFrame=-1
 
-// 为浏览器新店生成无符号 32 位种子，读档与重玩沿用核心保存的种子。无参数。
-function newShopGame() {
+// 首日还没有晨前存档，单独保留种子，刷新后仍由同一位街坊点歌。无参数。
+function firstDayGame() {
+  const savedSeed=localStorage.getItem(firstSeed)
+  if (savedSeed!==null) return createGame(JSON.parse(savedSeed))
   const [seed]=crypto.getRandomValues(new Uint32Array(1))
+  localStorage.setItem(firstSeed,JSON.stringify(seed))
   return createGame(seed)
 }
 
@@ -110,7 +121,7 @@ function streetLinks() {
     <button name="parlor" value="bank">老街钱庄</button>${games}${fair}</div>`
 }
 
-// 同步账户、装潢、荣誉、求签、厨王榜和新春进度，保留晨前店面，不写入锅位或采购草稿。无参数。
+// 同步账户、装潢、荣誉、求签、秘方、点歌、厨王榜和新春进度，保留晨前店面。无参数。
 function saveAccount() {
   if (game.day===1) {
     validateFestival(game.festival,1)
@@ -118,12 +129,14 @@ function saveAccount() {
     validateSocial(game.social,1)
     validateDecor(game.decor,1)
     validateRush(game.rush,1)
+    validateLab(game.lab,1)
     localStorage.setItem(firstAccount,JSON.stringify(game.finance))
     localStorage.setItem(firstFestival,JSON.stringify(game.festival))
     localStorage.setItem(firstHonors,JSON.stringify(game.honors))
     localStorage.setItem(firstSocial,JSON.stringify(game.social))
     localStorage.setItem(firstDecor,JSON.stringify(game.decor))
     localStorage.setItem(firstRush,JSON.stringify(game.rush))
+    localStorage.setItem(firstLab,JSON.stringify(game.lab))
     return
   }
   const morning=restoreGame(localStorage.getItem(saveKey))
@@ -134,12 +147,14 @@ function saveAccount() {
   morning.social=game.social
   morning.decor=game.decor
   morning.rush=game.rush
+  morning.lab=game.lab
   localStorage.setItem(saveKey,exportSave(morning))
 }
 
 // 重新开店或转入正式晨前存档后清理首日记录。无参数。
 function clearFirstDay() {
-  for (const key of [firstAccount,firstFestival,firstHonors,firstSocial,firstDecor,firstRush]) localStorage.removeItem(key)
+  for (const key of [firstAccount,firstFestival,firstHonors,firstSocial,firstDecor,firstRush,firstLab,firstSeed])
+    localStorage.removeItem(key)
 }
 
 // 关闭街坊弹层，恢复来时的页面、摊位和入口焦点。无参数。
@@ -1431,12 +1446,11 @@ function dispatch(action,arg) {
   else if ((action==='restart' && game.screen==='prep') ||
            (action==='reset' && ['review','album'].includes(game.screen))) {
     if (!window.confirm('重新开店会清除本店存档，回到第一天。确定重新开店吗？')) return
-    const fresh=newShopGame()
     localStorage.removeItem(saveKey)
     clearFirstDay()
     localStorage.removeItem(guidedKey)
     localStorage.removeItem(introKey)
-    Object.assign(game,fresh)
+    Object.assign(game,firstDayGame())
     feedback.tutorial=createTutorial()
     feedback.juice=createJuice()
     announcements.length=0
@@ -1449,7 +1463,10 @@ function dispatch(action,arg) {
     stall=arg
   } else if (game.screen==='evening' && action==='plan') plan(arg)
   else {
+    // 首份口碑赏可能没有连击或新荣誉，交付成功后也要同步钱庄和当日领赏记录。
+    const tipped=game.lab.tippedDay===game.day?game.lab.tipped.length:0
     act(game,action,arg)
+    if (game.screen==='open' && game.lab.tippedDay===game.day && game.lab.tipped.length>tipped) saveAccount()
     if (action==='replayDay') sound.setTrack(game.honors.track)
     if (game.screen==='prep' && game.day>=2) {
       localStorage.setItem(saveKey,exportSave(game))
