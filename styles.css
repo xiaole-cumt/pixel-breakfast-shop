@@ -660,6 +660,74 @@ article[data-view="evening"] footer:has([name="festival"]) .street-links button 
 }
 article[data-view="evening"] footer:has([name="festival"]) > div:first-child { max-width:26cqw }
 
+/* 装潢铺入口与手账并排，收摊后仍留足重玩和翻页空间。 */
+#actions button[name="decor"] {
+  color:#fff1bc; font-size:2.35cqw; background:#22645d; border:.38cqw solid #472532;
+  box-shadow:inset 0 0 0 .28cqw #e5b661,inset 0 -.75cqw #173e45;
+}
+#actions button[name="decor"]:hover { background:#317b69 }
+article button[name="decor"] { background:#cfe3c8; color:#204c44 }
+article[data-view="ledger"] .row button:not(.primary) { min-width:13cqw; padding-inline:.85cqw }
+article[data-view="pause"] .options button { padding-inline:.35cqw }
+article[data-view="pause"] .options button[name="honors"] { flex:1.25 }
+
+/* 固定现钱和返回入口，商品列表单独滚动。 */
+article[data-view="decor"] {
+  width:96cqw; height:54.5cqw; padding:1.6cqw 2.5cqw 1.9cqw;
+  display:grid; grid-template-rows:auto minmax(0,1fr); gap:.55cqw; line-height:1.2;
+}
+article[data-view="decor"] header b { color:#8b3826; font-variant-numeric:tabular-nums }
+article[data-view="decor"] button {
+  position:relative; min-width:0; min-height:4cqw; padding:.35cqw .75cqw;
+  font-size:1.72cqw; border-width:.25cqw;
+}
+article[data-view="decor"] button[aria-pressed=true]::after { content:none }
+.decor-body { overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; padding:.45cqw }
+.decor-body button:focus-visible { outline-offset:-.5cqw }
+.decor-columns,.decor-board > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1cqw }
+.decor-columns section { display:grid; grid-template-columns:minmax(0,1fr); gap:.6cqw; align-content:start }
+.decor-body h2 { font-size:max(15px,1.94cqw); margin:0; color:#803526 }
+article[data-view="decor"] .decor-card {
+  display:grid; grid-template-columns:5.5cqw 1fr auto auto; align-items:center; text-align:left;
+  column-gap:.48cqw; min-height:6.45cqw; padding:.42cqw .55cqw .6cqw; background:#ffebc0;
+}
+.decor-card canvas {
+  grid-row:1/3; width:100%; margin:0; outline:.16cqw solid #70402c; outline-offset:.08cqw;
+}
+.decor-card span { font-size:max(12px,1.45cqw); color:#70462d }
+.decor-card strong { font-size:max(12px,1.5cqw); padding:.25cqw .45cqw; color:#fff6d5; background:#a73b26 }
+.decor-card small { grid-column:2/-1; font-size:1.38cqw }
+article[data-view="decor"] .decor-card:disabled { background:#eddec4; border-color:#b7936c }
+.decor-card:disabled strong { background:#795d4c }
+article[data-view="decor"] .decor-card[aria-pressed=true] { background:#ddedcd; color:#204e45 }
+.decor-card[aria-pressed=true] strong { background:#246351 }
+.decor-board {
+  margin-top:1cqw; padding:.45cqw .7cqw .75cqw; background:#1a3c39;
+  border:.44cqw solid #9b5d36; box-shadow:0 .25cqw #603428;
+}
+.decor-board h2 { color:#ffda84; margin-bottom:.42cqw; font-size:max(14px,1.75cqw) }
+.decor-board h2 span { font-size:max(12px,1.45cqw); color:#c2ddc6; margin-left:1cqw }
+.decor-board > div { gap:.4cqw .65cqw }
+article[data-view="decor"] .decor-board button {
+  min-height:3.7cqw; color:#fff5d5; background:#28544d; border-color:#5c8671; box-shadow:none;
+}
+article[data-view="decor"] .decor-board button:hover { background:#386b60 }
+article[data-view="decor"] .decor-board button[aria-pressed=true] {
+  color:#422b20; background:#ffda82; border-color:#fff0bf;
+}
+.decor-board button[aria-pressed=true]::before { content:"✓ "; color:#205645 }
+
+/* 依实际画布宽度换列，桌面窗口缩至一倍像素时也能读清。 */
+@container (max-width:850px) {
+  .decor-columns,.decor-board > div { grid-template-columns:1fr; gap:8px }
+  .decor-columns section { gap:6px }
+  article[data-view="decor"] .decor-card { grid-template-columns:52px 1fr auto auto; gap:3px 7px; padding:6px }
+  article[data-view="decor"] button { min-height:40px; font-size:14px }
+  article[data-view="decor"] header b,.decor-card small { font-size:12px }
+  .decor-board { margin-top:10px; padding:8px }
+  .decor-board h2 { margin-bottom:6px }
+}
+
 /* 牌桌和账页可使用整屏高度；过场和透明操作层仍与画布逐点对齐。 */
 @media (max-width:760px), (pointer:coarse) {
   body { grid-template-columns:minmax(0,1fr); text-size-adjust:100%; -webkit-text-size-adjust:100% }
@@ -681,6 +749,7 @@ article[data-view="evening"] footer:has([name="festival"]) > div:first-child { m
     padding:max(10px,2.2cqw) 2.8cqw; border-width:max(2px,.4cqw);
   }
   #overlay article[data-view="night"] { max-width:610px }
+  #overlay article[data-view="decor"] { height:min(96dvh,max(640px,54.5cqw)); overflow:hidden; gap:8px }
   #overlay article:not([data-view="stage"]) button {
     min-height:44px; max-width:100%; touch-action:manipulation; white-space:normal;
     font-size:max(13px,1.9cqw);
@@ -750,6 +819,9 @@ article[data-view="evening"] footer:has([name="festival"]) > div:first-child { m
 
 /* 竖屏把长菜单与手牌分行，避免缩小文字或挤掉最右侧操作。 */
 @media (max-width:560px) {
+  #overlay article[data-view="decor"] header { padding:0; gap:4px }
+  #overlay article[data-view="decor"] header h1 { font-size:16px }
+  #overlay article[data-view="decor"] header button { padding-inline:6px }
   .collection,.choices,.honor-grid,.fair-stalls,.parts,.jukebox,.almanac,.fortune-page,.share-page {
     grid-template-columns:minmax(0,1fr);
   }

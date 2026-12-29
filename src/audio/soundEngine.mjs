@@ -274,6 +274,11 @@ export class SoundEngine {
       for (const [i,f] of notes.entries()) this.tone(out,f,t+delay+i*gap,len,v)
     }
     switch (kind) {
+      case 'decorPlace':
+        // 木槌触木后迅速降音，随后风铃依次响起 E6、G6、B6。
+        this.noise(out,t,760,0.035,0.16,1.2)
+        this.tone(out,[420,215],t,0.13,0.26,'triangle',0.002)
+        return run([88,91,95].map(hz),0.095,0.92,0.15,0.075)
       case 'bambooShake':
         // 竹签擦过筒壁，来回四下轻重交替，最后落下一签，留一声清响。
         for (const [i,f] of [970,1240,1030,1320].entries()) {
