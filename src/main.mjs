@@ -6,6 +6,7 @@ import {groups} from './core/orders.mjs'
 import {clock, signed} from './core/format.mjs'
 import {validateFinance, walletCash, creditReward} from './core/finance.mjs'
 import {recordHeroSpotlight, syncHonors, validateHonors} from './core/honors.mjs'
+import {validateSocial} from './core/social.mjs'
 import {validateFestival, createFestivalGame, advanceFestival, festivalInput} from './core/festival.mjs'
 import {createNightMarket, advanceNight, nightAction, settleNightMarket} from './core/nightMarket.mjs'
 import {festivalTitles, showFestival, greet, festivalControls, updateFestival, festivalKey} from './render/festivalView.mjs'
@@ -14,7 +15,7 @@ import {stories, trophies, visitors, createMiniGame} from './core/cameos.mjs'
 import {introActs, sleepDuration} from './render/cutscenes.mjs'
 import {controls, nightControls, height, width, catArea} from './render/layout.mjs'
 import {createRenderer, illustration, renderHonor} from './render/renderer.mjs'
-import {honorsButton, honorsPage, honorsAction} from './render/honorsView.mjs'
+import {honorsLabel, honorsButton, honorsPage, honorsAction} from './render/honorsView.mjs'
 import {createTutorial, advanceTutorial, skipTutorial, shouldFreezeForTutorial,
   createJuice, onDeliverJuice, onPetJuice} from './render/tutorial.mjs'
 import {SoundEngine} from './audio/soundEngine.mjs'
@@ -34,6 +35,7 @@ const introKey=saveKey+':introSeen'
 const firstAccount=saveKey+':firstAccount'
 const firstFestival=saveKey+':firstFestival'
 const firstHonors=saveKey+':firstHonors'
+const firstSocial=saveKey+':firstSocial'
 const guidedKey='pixel-breakfast-shop:guided'
 const saved=localStorage.getItem(saveKey)
 const game=saved===null?newShopGame():restoreGame(saved)
@@ -53,6 +55,11 @@ if (saved===null) {
   if (honors!==null) {
     game.honors=JSON.parse(honors)
     validateHonors(game.honors,1)
+  }
+  const social=localStorage.getItem(firstSocial)
+  if (social!==null) {
+    game.social=JSON.parse(social)
+    validateSocial(game.social,1)
   }
   syncHonors(game,false)
 }
@@ -88,14 +95,16 @@ function streetLinks() {
     <button name="parlor" value="bank">老街钱庄</button>${night}${fair}</div>`
 }
 
-// 即时保存账户、荣誉和新春进度，沿用已确认的晨前店面，避免写入营业中的锅位或采购草稿。无参数。
+// 同步保存账户、荣誉、求签和新春进度，保留晨前店面，不写入营业中的锅位或采购草稿。无参数。
 function saveAccount() {
   if (game.day===1) {
     validateFestival(game.festival,1)
     validateHonors(game.honors,1)
+    validateSocial(game.social,1)
     localStorage.setItem(firstAccount,JSON.stringify(game.finance))
     localStorage.setItem(firstFestival,JSON.stringify(game.festival))
     localStorage.setItem(firstHonors,JSON.stringify(game.honors))
+    localStorage.setItem(firstSocial,JSON.stringify(game.social))
     return
   }
   const morning=restoreGame(localStorage.getItem(saveKey))
@@ -103,6 +112,7 @@ function saveAccount() {
   morning.finance=game.finance
   morning.festival=game.festival
   morning.honors=game.honors
+  morning.social=game.social
   localStorage.setItem(saveKey,exportSave(morning))
 }
 
@@ -637,7 +647,7 @@ function galleryPage() {
 
 // 给账页、图鉴和过场填入像素插图。无参数。
 function paintIcons() {
-  for (const canvas of article.querySelectorAll('canvas')) illustration(canvas,canvas.dataset.icon)
+  for (const canvas of article.querySelectorAll('canvas[data-icon]')) illustration(canvas,canvas.dataset.icon)
 }
 
 // 换页或试摆时重建弹层，试摆后恢复对应选项的键盘焦点。无参数。
@@ -710,14 +720,15 @@ function updateButtons(list) {
   for (const item of list) {
     const key=item.action+'-'+item.arg
     active.add(key)
-    if (item.action==='honors' && buttons.has(key) && buttons.get(key).getAttribute('aria-label')!==item.label) {
+    const label=item.action==='honors'?honorsLabel(game):item.label
+    if (item.action==='honors' && buttons.has(key) && buttons.get(key).getAttribute('aria-label')!==label) {
       buttons.get(key).remove()
       buttons.delete(key)
     }
     if (!buttons.has(key)) buttons.set(key,makeButton(item))
     const button=buttons.get(key)
-    if (button.getAttribute('aria-label')!==item.label) {
-      button.setAttribute('aria-label',item.label)
+    if (button.getAttribute('aria-label')!==label) {
+      button.setAttribute('aria-label',label)
       if (item.action==='toggle') button.setAttribute('aria-pressed',String(sound[item.arg]))
       if (item.action==='toggleFestival') button.setAttribute('aria-pressed',String(game.festival.enabled))
     }
@@ -1184,8 +1195,7 @@ function dispatch(action,arg) {
       wall=false
       present(now)
       shop.querySelector('[name="honors"]').focus({preventScroll:true})
-    } else {
-      honorsAction(article,game,sound,action,arg)
+    } else if (honorsAction(article,game,sound,action,arg)) {
       saveAccount()
       playEvents()
     }
@@ -1269,6 +1279,7 @@ function dispatch(action,arg) {
     localStorage.removeItem(firstAccount)
     localStorage.removeItem(firstFestival)
     localStorage.removeItem(firstHonors)
+    localStorage.removeItem(firstSocial)
     localStorage.removeItem(guidedKey)
     localStorage.removeItem(introKey)
     Object.assign(game,fresh)
@@ -1291,6 +1302,7 @@ function dispatch(action,arg) {
       localStorage.removeItem(firstAccount)
       localStorage.removeItem(firstFestival)
       localStorage.removeItem(firstHonors)
+      localStorage.removeItem(firstSocial)
     }
     if (action==='buy' || action==='confirm') return sleep()
   }

@@ -274,6 +274,14 @@ export class SoundEngine {
       for (const [i,f] of notes.entries()) this.tone(out,f,t+delay+i*gap,len,v)
     }
     switch (kind) {
+      case 'bambooShake':
+        // 竹签擦过筒壁，来回四下轻重交替，最后落下一签，留一声清响。
+        for (const [i,f] of [970,1240,1030,1320].entries()) {
+          const at=t+i*0.105
+          this.noise(out,at,3400,0.055,0.25,1.3)
+          this.tone(out,f,at+0.012,0.075,i%2?0.18:0.25,'triangle',0.001)
+        }
+        return this.tone(out,2093,t+0.48,0.82,0.23,'sine',0.002)
       case 'meow':
         this.tone(out,[680,980,740],t,0.48,0.21,'sine',0.06,0.30)
         return this.tone(out,[680,980,740],t,0.48,0.055,'triangle',0.08,0.26)

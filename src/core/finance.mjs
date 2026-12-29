@@ -9,7 +9,7 @@ export const stakes={
 }
 const rewardNotes={honor:'荣誉赏金',catTip:'招财猫小费',heroBonus:'护街红包',comboTip:'连击小费',
   nian_battle:'年兽赏金',firecrackers:'炮仗红包',lantern_riddles:'灯谜赏钱',pitch_pot:'投壶雅礼',
-  nightMarket:'深夜宵夜盈利'}
+  nightMarket:'深夜宵夜盈利',fortune:'红竹求签赏金'}
 const notes={deposit:'存钱',withdraw:'取钱',borrow:'借款',repay:'还款',
   depositInterest:'存息',debtInterest:'借息',cards:'斗地主',mahjong:'麻将',...rewardNotes}
 
