@@ -7,6 +7,7 @@ import {visitors,trophies} from '../core/cameos.mjs'
 import {drawIntro,drawShutter,drawSleep,drawMiniGame} from './cutscenes.mjs'
 import {drawFestival} from './festivalRenderer.mjs'
 import {drawNight} from './nightRenderer.mjs'
+import {drawRush} from './rushRenderer.mjs'
 import {drawHonorBanner} from './honorsView.mjs'
 import {decorWidth,drawWall,drawHanging,drawCounterDecor} from './decorSprites.mjs'
 import {drawTutorialOverlay,drawJuice,nextGoalHint} from './tutorial.mjs'
@@ -952,11 +953,12 @@ export function createRenderer(canvas,feedback) {
   if (!ctx || !out) throw Error('无法创建游戏画布 2D 上下文')
   // 渲染当前画面。g 为店铺，sound 为音频，effects 为短动画，time 为毫秒时钟，lined 为内衬选择。
   // scene 为过场参数，kind 指定类型，act 为幕号，ms 为已过毫秒，progress 为开门比例，wave 为放波帧数。
-  // 庙会通过 game 传入活动局，夜市通过 market 传入本局、notice 传入最近一次反馈。
+  // 庙会和厨王赛通过 game 传入活动局，夜市通过 market 传入本局，notice 为操作反馈。
   return function draw(g,sound,effects,time,lined=false,scene=null) {
     use(ctx)
     labels.length=0
-    if (scene?.kind==='night') drawNight(scene.market,art,scene.notice)
+    if (scene?.kind==='rush') drawRush(scene.game,art,scene.notice)
+    else if (scene?.kind==='night') drawNight(scene.market,art,scene.notice)
     else if (scene?.kind==='festival') {
       if (!g.festival?.enabled) throw Error('庙会未开启')
       drawFestival(scene.game,time,art)
