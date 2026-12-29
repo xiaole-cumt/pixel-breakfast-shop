@@ -1,0 +1,182 @@
+/* 桌面按整数倍居中，小窗口保持十六比九。 */
+* { box-sizing:border-box }
+body {
+  margin:0; height:100dvh; display:grid; place-items:center; background:#1f2830;
+  color:#44282a; font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+}
+#shop {
+  position:relative; aspect-ratio:16/9; container-type:inline-size; user-select:none;
+  box-shadow:0 0 0 3px #121d26,0 12px 50px #0d141b99;
+}
+canvas { display:block; image-rendering:pixelated }
+#scene { width:100%; height:100% }
+#actions, #overlay { position:absolute; inset:0 }
+button {
+  font:inherit; font-weight:bold; cursor:pointer; color:inherit; touch-action:manipulation;
+}
+button:focus-visible { outline:.45cqw solid #2a9d99; outline-offset:.22cqw }
+#actions button {
+  position:absolute; padding:0; background:transparent; border:0; outline:none;
+}
+#actions button:hover { background:#fffbc716 }
+#actions button:active { background:#56242c35 }
+#actions button:focus-visible { outline:.45cqw solid white; outline-offset:-.5cqw }
+/* 账页上的文字以画布宽度为基准，屏幕缩放时保持清楚。 */
+#overlay:not([hidden]) {
+  background:#17202ead; display:grid; place-items:center;
+  font-size:1.92cqw; font-weight:600; line-height:1.45;
+}
+article {
+  position:relative; width:71cqw; text-align:center;
+  background:#fff1d2; border:.52cqw solid #562e28;
+  box-shadow:0 .8cqw #391f23, inset 0 0 0 .4cqw #efa857,inset 0 0 0 .83cqw #fff7df,inset 0 0 0 1cqw #cf9863;
+  padding:3.2cqw 4cqw 3cqw;
+}
+article::before,article::after {
+  content:""; position:absolute; top:1.4cqw; width:1cqw; height:1cqw;
+  background:#a33828; box-shadow:0 0 0 .23cqw #e1a85e;
+}
+article::before { left:1.5cqw }
+article::after { right:1.5cqw }
+h1 { font:bold 3.8cqw/1.24 "STZhongsong","SimSun",serif; margin:0 0 1.3cqw; color:#863425 }
+h1::before,h1::after { content:"◆"; font-size:1.6cqw; vertical-align:middle; color:#d38240; margin:0 1.6cqw }
+p { margin:1.1cqw 0 }
+small { display:block; font-size:1.68cqw; font-weight:600; color:#775038 }
+strong { color:#963626 }
+.row { display:flex; gap:1.55cqw; margin-top:1.6cqw; justify-content:center }
+article button {
+  min-height:6.7cqw; min-width:20cqw; padding:.6cqw 1.8cqw;
+  border:.36cqw solid #512d29; background:#ffe4ab;
+  box-shadow:inset 0 .31cqw #fffbdd, inset 0 -.44cqw #d49752,0 .32cqw #693825;
+}
+article button:not(:disabled):hover { background:#ffcf75 }
+article button:active { transform:translateY(.25cqw) }
+article button.primary { background:#ffc14c; min-width:28cqw; font-size:2.35cqw }
+article button:disabled { background:#e5d3b8; color:#795e4b; box-shadow:none; border-color:#b7a281; cursor:default }
+article button[aria-pressed=true] {
+  background:#ffe5a1; border-color:#226250; box-shadow:inset 0 0 0 .37cqw #419470,0 .32cqw #26604e;
+}
+article button[aria-pressed=true]::after {
+  content:"✓"; position:absolute; right:.8cqw; top:.8cqw; color:white;
+  background:#246351; width:2.85cqw; line-height:2.85cqw;
+}
+.prep button { position:relative; width:26cqw; font-size:2.2cqw }
+article canvas { display:inline-block; vertical-align:middle; width:3.5cqw; margin-right:.6cqw }
+.prep canvas,.gift { width:7.5cqw; margin:0 auto; display:block }
+.note { background:#ebd5af; border-left:.55cqw solid #ae5037; padding:.7cqw 1cqw; margin:1cqw auto }
+.note.gray { background:#e1dbca; border-color:#88877b }
+.note.blue,.invitation { color:#fff6de; background:#294e78; border-color:#78b9cf }
+table {
+  margin:1.2cqw auto; width:100%; text-align:center; border-collapse:collapse;
+  font-size:1.78cqw; font-variant-numeric:tabular-nums;
+}
+td,th { padding:.4cqw .26cqw; border-bottom:.2cqw dashed #cd9c70 }
+th { color:#803526; background:#f4d7a5 }
+table.recipes td:first-child { text-align:left }
+.upgrades button {
+  text-align:left; display:grid; grid-template-columns:17cqw 1fr auto; width:100%;
+  align-items:center; margin:1.1cqw 0 0; padding:0 1cqw; font-size:1.85cqw;
+}
+.upgrades span { font-size:1.62cqw }
+.totals {
+  display:flex; justify-content:space-evenly; padding:1.3cqw .3cqw;
+  border-block:.21cqw dashed #c68e58; margin:1.3cqw 0;
+}
+.totals b { display:block; font:bold 3cqw/1.24 Consolas,monospace; color:#873227 }
+.stock { display:flex; justify-content:space-evenly; align-items:center; margin:1.3cqw 0 }
+.quote { font: bold 2.45cqw/1.8 "SimSun",serif; margin:2.7cqw 0 }
+.options button { min-width:14cqw; font-size:1.85cqw }
+
+/* 六道配方、满配晨前计划与渠道账页都保留一屏的操作空间。 */
+article[data-view="prep"],article[data-view="pause"],article[data-view="ledger"] {
+  width:85cqw; padding:2cqw 3.2cqw; line-height:1.32;
+}
+.recipes td { padding:.1cqw .26cqw }
+.recipes canvas { width:3cqw }
+article[data-view="pause"] p,article[data-view="ledger"] p { margin:.65cqw 0 }
+article[data-view="prep"] .note { margin:.65cqw auto; padding:.45cqw }
+
+/* 有漏单时收紧账页间距，给各道菜的缺口和余时留出空间。 */
+article[data-view="ledger"]:has(.miss) .totals { margin:.65cqw 0; padding:.45cqw 0 }
+article[data-view="ledger"]:has(.miss) .stock { margin:.65cqw 0 }
+article[data-view="ledger"]:has(.miss) .row { margin-top:.8cqw }
+.miss {
+  margin:.65cqw 0; padding:.45cqw 1cqw; text-align:left; font-size:1.55cqw;
+  background:#f6dfb8; border-left:.5cqw solid #ae5037; font-variant-numeric:tabular-nums;
+}
+.miss span { display:block }
+
+/* 第七夜合照保留画布原比例，外沿叠出暖木相框。 */
+article[data-view="album"] { width:81cqw; padding:2cqw 3cqw; line-height:1.25 }
+article[data-view="album"] h1 { margin-bottom:1cqw; font-size:3.2cqw }
+canvas[data-icon="album"] {
+  display:block; width:68cqw; margin:0 auto; border:.6cqw solid #99502e;
+  box-shadow:0 0 0 .22cqw #562e28,0 .42cqw #693825,0 0 0 .46cqw #efa857;
+}
+article[data-view="album"] .totals { margin:1.1cqw 0 0; padding:.45cqw 0 }
+article[data-view="album"] .row { margin-top:.85cqw }
+
+/* 晚间手账固定页眉、摊签和结账栏，切换时只改变中间的货架。 */
+article[data-view="evening"] {
+  width:95cqw; height:54.5cqw; padding:1.35cqw 2.7cqw 1.65cqw;
+  display:grid; grid-template-rows:4cqw 6.7cqw 1fr 7.25cqw; gap:.35cqw;
+  font-size:1.86cqw; line-height:1.25;
+}
+article header,article footer {
+  display:flex; align-items:center; justify-content:space-between; font-variant-numeric:tabular-nums;
+}
+article header { padding-inline:1.1cqw; color:#245351 }
+article header h1 { margin:0; font-size:2.85cqw }
+article header h1::before,article header h1::after { content:none }
+article em {
+  display:inline-block; padding:.12cqw .6cqw; background:#a73325; color:#fff5cc; font-style:normal;
+}
+article header em {
+  padding:.48cqw 1.6cqw; box-shadow:inset 0 0 0 .22cqw #d76242,0 .22cqw #693825;
+}
+article nav,.pairs,.parts { display:grid; gap:.6cqw }
+article nav { grid-auto-flow:column; grid-auto-columns:1fr }
+article nav small { font-size:1.36cqw; color:inherit }
+article nav button,.stall button {
+  min-width:0; position:relative; padding:.12cqw .5cqw; font-size:1.87cqw;
+  border-width:.25cqw; white-space:nowrap;
+}
+article nav button[aria-pressed=true] {
+  color:#fff3d5; background:#245351; box-shadow:inset 0 .26cqw #408375,0 .3cqw #44282a;
+}
+article nav button[aria-pressed=true]:hover { background:#306962 }
+article nav button[aria-pressed=true]::after { content:none }
+.stall { display:grid; grid-template-rows:1fr 2.2cqw; gap:.45cqw; padding-top:.12cqw }
+.stall small,article footer small { font-size:1.59cqw; line-height:1.32 }
+.stall button small { margin-top:.25cqw }
+.stall button:disabled small { color:#775f4e }
+.stall button[aria-pressed=true]::after {
+  right:.36cqw; top:.35cqw; width:2.15cqw; line-height:2.15cqw; font-size:1.58cqw;
+}
+.stall canvas { width:2.85cqw }
+.news { display:grid; grid-template-rows:auto 1fr; gap:.7cqw }
+.headline { padding:.65cqw; background:#ebd5af; color:#5e3826; font-size:1.72cqw }
+.headline b { margin-right:1.2cqw; color:#963626 }
+.choices { display:grid; grid-template-columns:repeat(3,1fr); gap:.75cqw }
+.choices button {
+  display:grid; grid-template-rows:auto auto 1fr; gap:.45cqw;
+  padding:1.4cqw 1.1cqw 1cqw; white-space:normal;
+}
+.choices canvas { display:block; width:6cqw; margin:0 auto }
+.choices b { font-size:2.15cqw; color:#245351 }
+.pairs { grid-template-columns:1fr 1fr; grid-auto-rows:1fr }
+.front { row-gap:.4cqw }
+.front button { line-height:1.15 }
+.front button small { margin-top:0 }
+.routes .invitation {
+  grid-column:1/-1; display:grid; align-content:center; gap:.45cqw;
+  box-shadow:inset 0 0 0 .38cqw #628baa,inset 0 0 0 .57cqw #a8cbd4;
+}
+.invitation small { color:#fff0c5 }
+.parts { grid-template-columns:19cqw 1fr 1fr; grid-auto-rows:1fr; gap:.42cqw .6cqw }
+.parts button { font-size:1.75cqw }
+.parts button small { font-size:1.48cqw }
+article footer { text-align:left; padding-top:.4cqw; border-top:.22cqw dashed #b9824d }
+article footer small { font-size:1.48cqw }
+article footer strong { font-size:2.15cqw }
+article footer button.primary { min-width:29cqw; font-size:2.15cqw }

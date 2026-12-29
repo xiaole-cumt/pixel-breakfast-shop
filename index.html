@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>晨光早点铺 · 老街里的两个清晨</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main id="shop" aria-label="晨光早点铺">
+    <canvas id="scene" width="960" height="540" aria-label="老街早点铺，点击工位制作，收餐后点击金边小票交付"></canvas>
+    <div id="actions" aria-label="店铺操作"></div>
+    <section id="overlay" hidden>
+      <article role="dialog" aria-modal="true" aria-labelledby="heading"></article>
+    </section>
+  </main>
+  <script type="module" src="./src/main.mjs"></script>
+</body>
+</html>

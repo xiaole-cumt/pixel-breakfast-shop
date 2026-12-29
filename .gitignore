@@ -1,0 +1,14 @@
+# 三体协作临时派单工单目录
+.tribody/
+
+# 构建与打包产物
+dist/
+node_modules/
+
+# 操作系统与编辑器杂项
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/

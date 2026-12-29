@@ -1,0 +1,96 @@
+import {canClose,missing,hz} from '../core/engine.mjs'
+import {guests,recipes} from '../core/config.mjs'
+import {tableBlocked,tooLateToPack} from '../core/orders.mjs'
+
+export const width=480, height=270
+export const tableSign=[12,28,108,32], tableSignB=[128,28,108,32]
+export const blueSign=[244,28,108,32], riderSign=[360,28,108,32]
+export const riderMain=[360,28,72,32], riderSide=[432,28,36,32]
+
+// 让绘图和点击共用已挂牌的工位布局。g 为当前店铺。
+export function stoves(g) {
+  const keys=Object.keys(g.stations), areas={}
+  if (keys.length<3 || keys.length>5) throw Error('灶台数异常 '+keys.length)
+  const w=width/keys.length
+  for (const [i,key] of keys.entries()) areas[key]=[i*w,104,w,110]
+  return areas
+}
+export const shutter=[164,154,152,36]
+export const titleSound=[[171,222,65,34],[244,222,65,34]]
+export const bookSound=[[374,222,32,40],[408,222,32,40]]
+export const pause=[442,222,34,40], close=riderSign
+
+// 返回固定票位的矩形。slot 为从零开始的票夹序号。
+export function ticket(slot) {
+  if (!Number.isInteger(slot) || slot<0 || slot>3) throw Error('票位越界 '+slot)
+  return [12+116*slot,65,108,38]
+}
+// 按实际可执行的动作生成热区。g 为店铺，sound 为音频控制器，lined 表示本单勾选内衬。
+export function controls(g,sound,lined=false) {
+  const list=[]
+  // 添加可操作的矩形。rect 为坐标与宽高，label 为读屏文案，action 和 arg 为指令及参数。
+  function add(rect,label,action,arg) {
+    const [x,y,w,h]=rect
+    if (w<32 || h<32 || x<0 || y<0 || x+w>width || y+h>height)
+      throw Error('第'+g.day+'天 '+g.tick/hz+'秒 热区越界 '+label)
+    list.push({rect,label,action,arg})
+  }
+  if (g.paused || !['title','open'].includes(g.screen)) return list
+  const tiles=g.screen==='title'?titleSound:bookSound
+  if (g.screen==='title') add(shutter,'拉开卷帘门','begin')
+  add(tiles[0],'音乐'+(sound.music?'开':'关'),'toggle','music')
+  add(tiles[1],'音效'+(sound.effects?'开':'关'),'toggle','effects')
+  if (g.screen==='title') return list
+  add(pause,'暂停 / 配方','pause')
+  if (canClose(g)) add(close,'提前收摊','close')
+  for (const o of [...g.slots,g.tableOrder,g.tableOrderB]) if (o) {
+    if (o.table && tableBlocked(g)) continue
+    let label=o.table?o.tableId+'桌':guests[o.guest].name
+    for (const id of o.dishes) label+=' '+recipes[id].short
+    const area=o.table?(o.tableId==='甲'?tableSign:tableSignB):ticket(o.slot)
+    add(area,label+(missing(g,o).length?' 缺货':' 可交付'),'deliver',o.id)
+  }
+  if (g.group?.status==='waiting')
+    add(blueSign,g.group.name+' 整单交付'+(missing(g,g.group).length?' 缺货':''),'serveGroup')
+  const d=g.delivery
+  if (d?.status==='offered') {
+    add(riderMain,'接下'+d.name+(g.shop.bag?'':' 现买散袋 2 文'),'accept',!g.shop.bag)
+    add(riderSide,'谢绝'+d.name,'decline')
+  } else if (d?.status==='accepted') {
+    add(g.shop.liner?riderMain:riderSign,d.name+' 封袋'+(lined?' 加内衬':'')+
+      (tooLateToPack(g)?' 赶不上车':''),'pack',lined)
+    if (g.shop.liner) add(riderSide,'使用油纸内衬','liner')
+  } else if (d?.status==='packed' && g.tick>=d.opensAt*hz && g.tick<d.dueAt*hz) {
+    add(riderSign,'递窗 '+d.name,'handoff')
+  }
+  const areas=stoves(g)
+  for (const [key,s] of Object.entries(g.stations)) {
+    const area=areas[key]
+    switch (s.phase) {
+      case 'idle':
+        if (key==='pan') {
+          const [x,y,w,h]=area
+          add([x,y,w/2,h],'摊鸡蛋饼','start','E')
+          add([x+w/2,y,w/2,h],'煎葱油饼','start','C')
+        } else if (key==='basket') add(area,'蒸菜包','start','B')
+        else if (key==='pot') add(area,'煮豆浆','start','M')
+        else if (key==='fryer') add(area,'油条下坯','start','Y')
+        else if (key==='skillet') add(area,'生煎排包','start','J')
+        else throw Error('未知灶台 '+key)
+        break
+      case 'heat': break
+      case 'flip': add(area,key==='skillet'?'淋水':key==='fryer'?'抖筷':'翻面','flip',key); break
+      case 'ready': add(area,key==='skillet'?'揭盖收生煎':key==='fryer'?'捞起油条':'收餐 '+recipes[s.dish].short,'collect',key); break
+      default: throw Error('第'+g.day+'天 '+g.tick/hz+'秒 工位 '+key+' 阶段异常 '+s.phase)
+    }
+  }
+  return list
+}
+// 命中可交互区域。list 为当前热区，x、y 为指针在逻辑画布中的坐标。
+export function hit(list,x,y) {
+  for (const item of list) {
+    const [u,v,w,h]=item.rect
+    if (x>=u && x<u+w && y>=v && y<v+h) return item
+  }
+  return null
+}

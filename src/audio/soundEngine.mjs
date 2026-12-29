@@ -1,0 +1,244 @@
+// 八小节和声从低音到高音排列，五声旋律按八分音符记录，空拍留白。
+const chords=[[36,52,55,59],[33,48,52,55],[29,48,52,57],[31,47,50,52],
+  [28,47,50,55],[33,48,52,55],[38,48,53,57,64],[31,47,50,52]]
+const melody=[
+  [76,0,79,81,0,79,0,72], [0,74,76,0,69,0,72,0],
+  [69,0,72,0,76,0,74,72], [74,0,0,67,0,69,72,0],
+  [76,79,0,0,81,0,79,76], [72,0,0,69,72,0,76,0],
+  [74,0,69,72,0,74,76,0], [79,0,74,0,0,72,0,0]
+]
+const step=30/92
+// 将 MIDI 音高 n 转成赫兹。
+function hz(n) { return 440*2**((n-69)/12) }
+
+export class SoundEngine {
+  // 准备独立的开关，首次点击前不创建音频设备。无参数。
+  constructor() {
+    this.music=true
+    this.effects=true
+    this.ctx=null
+    this.weather=null
+    this.weatherSource=null
+  }
+  // 建立增益节点。to 是输出节点，value 是线性增益。
+  bus(to,value) {
+    const node=this.ctx.createGain()
+    node.gain.value=value
+    node.connect(to)
+    return node
+  }
+  // 首次手势建立信号链与共享噪声，恢复时沿用原时钟。无参数。
+  unlock() {
+    if (!this.ctx) {
+      const c=this.ctx=new AudioContext()
+      this.bgm=this.bus(c.destination,this.music?0.14:0)
+      this.fx=this.bus(c.destination,this.effects?0.36:0)
+      this.ambient=this.bus(this.fx,1)
+      this.piano=c.createBiquadFilter()
+      this.piano.type='lowpass'
+      this.piano.frequency.value=1400
+      this.piano.connect(this.bgm)
+      this.buffer=c.createBuffer(1,c.sampleRate*2,c.sampleRate)
+      const samples=this.buffer.getChannelData(0)
+      for (let i=0;i<samples.length;i++) samples[i]=Math.random()*2-1
+      this.oil=this.bus(this.ambient,0)
+      const hiss=this.noiseSource(this.oil,2100,0.8)
+      hiss.loop=true
+      hiss.start()
+      this.next=c.currentTime+0.05
+      this.beat=0
+      this.bird=c.currentTime+12+8*Math.random()
+      this.bell=c.currentTime+14+8*Math.random()
+    }
+    return this.ctx.resume()
+  }
+  // 切换一条总线。key 为 music 或 effects。
+  toggle(key) {
+    if (!['music','effects'].includes(key)) throw Error('未知声音通道 '+key)
+    this[key]=!this[key]
+    // 标题页尚未解锁音频时只记录选择，首次建链时按开关设置增益。
+    if (this.ctx===null) return
+    const music=key==='music'
+    if (!music && !this.effects) this.playWeather(null)
+    const node=music?this.bgm:this.fx
+    node.gain.setTargetAtTime(this[key]?(music?0.14:0.36):0,this.ctx.currentTime,0.005)
+  }
+  // 建立滤波噪声。out 为输出，freq 为频率，q 为品质因数，type 为滤波器类型。
+  noiseSource(out,freq,q,type='bandpass') {
+    const src=this.ctx.createBufferSource(), filter=this.ctx.createBiquadFilter()
+    src.buffer=this.buffer
+    filter.type=type
+    filter.frequency.value=freq
+    filter.Q.value=q
+    src.connect(filter).connect(out)
+    return src
+  }
+  // 切换营业底噪，暂停或静音即停止声源。kind 为雨声、寒风或空值。
+  playWeather(kind) {
+    if (this.weatherSource?.kind===kind || (!this.weatherSource && kind===null)) return
+    if (this.weatherSource) {
+      this.weatherSource.src.stop()
+      this.weatherSource=null
+    }
+    if (kind===null) return
+    if (kind!=='rain' && kind!=='cold') throw Error('未知天气音效 '+kind)
+    const rain=kind==='rain'
+    const out=this.bus(this.ambient,rain?0.048:0.095)
+    const src=this.noiseSource(out,rain?1850:280,0.65,'lowpass')
+    src.loop=true
+    src.start()
+    this.weatherSource={kind,src}
+  }
+  // 创建短音包络。out 为输出，t 为起点，len 为总时长，v 为峰值，attack 为起音秒数。
+  envelope(out,t,len,v,attack) {
+    const amp=this.bus(out,0)
+    amp.gain.setValueAtTime(0,t)
+    amp.gain.linearRampToValueAtTime(v,t+attack)
+    amp.gain.exponentialRampToValueAtTime(0.00001,t+len)
+    return amp
+  }
+  // 合成乐音或滑音。out 为输出，freq 为频率或滑音节点列，t 为起点，len 为时长，v 为音量，type 为波形，attack 为起音。
+  tone(out,freq,t,len,v,type='sine',attack=0.004) {
+    const osc=this.ctx.createOscillator()
+    osc.type=type
+    if (Array.isArray(freq)) {
+      osc.frequency.setValueAtTime(freq[0],t)
+      for (let i=1;i<freq.length;i++) osc.frequency.linearRampToValueAtTime(freq[i],t+i*len/(freq.length-1))
+    } else osc.frequency.value=freq
+    osc.connect(this.envelope(out,t,len,v,attack))
+    osc.start(t)
+    osc.stop(t+len)
+  }
+  // 合成摩擦和刷鼓。out 为输出，t 为起点，freq 为中心频率，len 为时长，v 为音量，q 为带宽参数。
+  noise(out,t,freq,len,v,q=0.8) {
+    const src=this.noiseSource(this.envelope(out,t,len,v,len*0.16),freq,q)
+    src.start(t,Math.random())
+    src.stop(t+len)
+  }
+  // 演奏电钢音。n 是音高，t 是时间，v 是音量，len 是音长。
+  key(n,t,v,len) {
+    this.tone(this.piano,hz(n),t,len+0.38,v,'sine',0.018)
+    this.tone(this.piano,hz(n)*2,t,len+0.38,v*0.16,'triangle',0.018)
+  }
+  // 排入八分音符。t 是音频时间，peak 表示早高峰。
+  playBeat(t,peak) {
+    const bar=Math.floor(this.beat/8)%8, beat=this.beat%8
+    const chord=chords[bar], note=melody[bar][beat]
+    if (beat===0 || beat===4) {
+      this.tone(this.bgm,hz(chord[0]),t,1.7,0.38,'sine',0.03)
+      for (let i=1;i<chord.length;i++) this.key(chord[i],t+i*0.012,0.13,1.8)
+    }
+    if (note) this.key(note,t,0.29,0.66)
+    if (beat%2 || peak) this.noise(this.bgm,t,3800,0.14,peak?0.13:0.07)
+    if (beat===2 || beat===6) this.tone(this.bgm,[620,400],t,0.085,0.095,'triangle')
+    this.beat++
+  }
+  // 短窗口排程，避免累计定时器漂移。seconds 为营业秒数，frying 表示饼铛正在加热，open 为是否营业。
+  update(seconds,frying,open) {
+    if (!this.ctx || this.ctx.state!=='running') return
+    const now=this.ctx.currentTime, peak=open && seconds>=46 && seconds<86
+    this.next=Math.max(now,this.next)
+    while (this.next<now+0.12) {
+      this.playBeat(this.next,peak)
+      this.next+=step
+    }
+    if (this.peak!==peak) {
+      this.peak=peak
+      this.ambient.gain.setTargetAtTime(peak?0.501:1,now,0.05)
+    }
+    if (this.frying!==frying) {
+      this.frying=frying
+      this.oil.gain.setTargetAtTime(frying?0.055:0,now,0.025)
+    }
+    this.playWeather(open && this.effects?this.weather:null)
+    if (!open) return
+    if (now>=this.bird) {
+      for (const d of [0,0.16]) this.tone(this.ambient,[2400,3300,2700],now+d,0.13,0.032,'sine',0.024)
+      this.bird=now+12+8*Math.random()
+    }
+    if (now>=this.bell) {
+      for (const d of [0,0.14]) for (const f of [2600,3900]) this.tone(this.ambient,f,now+d,0.46,0.026)
+      this.bell=now+14+8*Math.random()
+    }
+  }
+  // 播放单次状态转换提示。kind 为引擎事件名。
+  cue(kind) {
+    const t=this.ctx.currentTime,out=this.fx
+    // 按顺序敲击各音。notes 为频率序列，gap 为间隔，len 为时长，v 为音量，delay 为延迟。
+    const run=(notes,gap,len,v,delay=0)=>{
+      for (const [i,f] of notes.entries()) this.tone(out,f,t+delay+i*gap,len,v)
+    }
+    switch (kind) {
+      case 'rain': case 'cold':
+        this.weather=kind
+        return
+      case 'eventCard':
+        this.noise(out,t,1150,0.14,0.22)
+        return this.noise(out,t+0.07,4100,0.085,0.24)
+      case 'shutter':
+        for (const d of [0,0.072]) {
+          this.noise(out,t+d,3200,0.047,0.42,1.1)
+          this.tone(out,[960,340],t+d,0.05,0.18,'triangle',0.001)
+        }
+        return
+      case 'photo': return run([72,76,79,81,84,88].map(hz),0.14,1.32,0.21)
+      case 'ring':
+        for (const d of [0,0.15]) {
+          this.tone(out,2400,t+d,0.52,0.17)
+          this.tone(out,3600,t+d,0.31,0.09)
+        }
+        return
+      case 'pack':
+        this.noise(out,t,1300,0.16,0.34)
+        this.noise(out,t+0.09,2300,0.14,0.27)
+        return this.tone(out,[450,960],t+0.19,0.11,0.18,'triangle')
+      case 'clapper':
+        for (const d of [0,0.14]) {
+          this.tone(out,780,t+d,0.12,0.32,'triangle',0.002)
+          this.noise(out,t+d,1550,0.04,0.22,1.6)
+        }
+        return
+      case 'steamSplash': return this.noise(out,t,3600,0.26,0.58,0.48)
+      case 'starUp': return run([hz(79),hz(86)],0.12,0.55,0.22)
+      case 'door':
+        this.tone(out,[76,235],t,0.58,0.2,'triangle')
+        for (let j=0;j<7;j++) this.noise(out,t+j*0.044,500+j*120,0.09,0.16)
+        return run([523,659,784],0.025,1.25,0.18,0.23)
+      case 'basketStart': case 'basketReady': return run([320,370],0.11,0.24,kind==='basketReady'?0.4:0.24)
+      case 'panStart': return this.noise(out,t,4200,0.18,0.48)
+      case 'fryerStart': return this.noise(out,t,2800,0.22,0.54)
+      case 'chopsticks': return run([1680,1950],0.042,0.055,0.22)
+      case 'fryerReady':
+        this.noise(out,t,5600,0.075,0.23)
+        return this.tone(out,1320,t,0.18,0.19)
+      case 'saleTag':
+        this.noise(out,t,1900,0.1,0.21)
+        return this.noise(out,t+0.05,3700,0.12,0.15)
+      case 'hammer':
+        for (const d of [0,0.14]) {
+          this.noise(out,t+d,820,0.05,0.32)
+          this.tone(out,[390,210],t+d,0.11,0.27,'triangle')
+        }
+        return
+      case 'potStart': return this.noise(out,t,720,0.32,0.29)
+      case 'flip': case 'spatula': return run([1450,2180],0,0.09,0.19)
+      case 'panReady': return run([720,1080],0.055,0.15,0.17)
+      case 'potReady': return run([1120,2240],0,0.16,0.18)
+      case 'collect': return run([659,784],0.08,0.28,0.21)
+      case 'serve':
+        this.noise(out,t,2600,0.17,0.31)
+        return run([880,1319],0.09,0.45,0.19,0.09)
+      case 'lack': return run([196,165],0.11,0.16,0.36)
+      case 'sweep':
+        for (const d of [0,0.42]) this.noise(out,t+d,900,0.22,0.41,0.67)
+        return
+      case 'leave': return run([330,262],0.13,0.43,0.18)
+      case 'close':
+        this.weather=null
+        this.playWeather(null)
+        return run([523,587,659,784,1047],0.115,0.9,0.2)
+      case 'gift': return run([523,587,659,784,1047],0.115,0.9,0.2)
+      default: throw Error('未知声音事件 '+kind)
+    }
+  }
+}
