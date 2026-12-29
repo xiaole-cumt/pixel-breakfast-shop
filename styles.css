@@ -582,3 +582,114 @@ article[data-view="rescue"] .primary { background:#a12c22; color:#ffeb9f; box-sh
 article[data-view="rescue"] .primary:hover { background:#bc3f26 }
 .destinations { display:grid; grid-template-columns:1fr 1fr; gap:1.2cqw; margin-top:2cqw }
 .destinations .primary,.destinations button:last-child:nth-child(2) { grid-column:1/-1 }
+
+/* 深夜入口与收据沿用手账木框，月色蓝区分独立玩法。 */
+#actions button[name="night"],.street-links button[name="night"] {
+  background:#293154; color:#ffe39c; border:.35cqw solid #392538;
+  box-shadow:inset 0 0 0 .24cqw #d69856,inset 0 -.64cqw #181d39;
+  letter-spacing:0; white-space:nowrap;
+}
+#actions button[name="night"] { font-size:2.55cqw }
+#actions button[name="night"]:hover,.street-links button[name="night"]:hover { background:#434783 }
+article[data-view="night"] { width:65cqw; font-variant-numeric:tabular-nums }
+article[data-view="night"] h1 { color:#30365f }
+article[data-view="night"] .note { background:#293154; color:#ffe8ab }
+article[data-view="evening"] footer .street-links button { min-width:10cqw; letter-spacing:0; font-size:1.65cqw }
+article[data-view="evening"] footer:has([name="festival"]) .street-links button {
+  min-width:7.8cqw; font-size:1.5cqw; padding-inline:.25cqw;
+}
+article[data-view="evening"] footer:has([name="festival"]) > div:first-child { max-width:26cqw }
+
+/* 牌桌和账页可使用整屏高度；过场和透明操作层仍与画布逐点对齐。 */
+@media (max-width:760px), (pointer:coarse) {
+  body { grid-template-columns:minmax(0,1fr); text-size-adjust:100%; -webkit-text-size-adjust:100% }
+  #shop { max-width:100%; -webkit-user-select:none }
+  #actions { touch-action:manipulation }
+  #actions button { -webkit-tap-highlight-color:transparent }
+  #actions button[name="parlor"] { clip-path:none }
+  #actions:has([name="start"][value="K"],[value="grill"],[value="tofu"],[value="TS"]) button[name="close"]::after {
+    content:""; position:absolute; inset:-10% -6%;
+  }
+  #overlay:not([hidden]):not(:has([data-view="stage"])) {
+    inset:50% 0 auto; transform:translateY(-50%); height:100dvh;
+    grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr);
+    font-size:max(14px,1.92cqw);
+  }
+  #overlay article:not([data-view="stage"]) {
+    width:96cqw; height:auto; max-height:96dvh; min-width:0; overflow:auto;
+    overscroll-behavior:contain; overflow-wrap:anywhere; scrollbar-width:thin;
+    padding:max(10px,2.2cqw) 2.8cqw; border-width:max(2px,.4cqw);
+  }
+  #overlay article[data-view="night"] { max-width:610px }
+  #overlay article:not([data-view="stage"]) button {
+    min-height:44px; max-width:100%; touch-action:manipulation; white-space:normal;
+    font-size:max(13px,1.9cqw);
+  }
+  #overlay article:not([data-view="stage"]) h1 { font-size:max(18px,3cqw) }
+  #overlay :is(small,table,.miss,.headline,.upgrades span,.neighbor,.compass,.melds,.seat-0) {
+    font-size:max(12px,1.6cqw);
+  }
+  #overlay :is(.row,.stock,.totals,.street-heading,.street-links,header,footer,.teller,.move-bar,.melds) {
+    flex-wrap:wrap; gap:max(5px,.9cqw); height:auto;
+  }
+  #overlay :is(.totals b,.accounts b,.levels b,.round-result strong) { font-size:max(17px,2.8cqw) }
+  #overlay :is(.street-links,.row) button { flex:1 1 auto }
+  #overlay :is(.street-heading,.street-links) { justify-content:center }
+  #overlay .street-heading h1 { flex-basis:100% }
+  #overlay article[data-view="evening"] {
+    display:block; font-size:max(13px,1.86cqw);
+  }
+  #overlay article[data-view="evening"] footer > div:first-child { max-width:100%; font-size:inherit }
+  #overlay article footer small { white-space:normal }
+  #overlay article footer strong { font-size:inherit }
+  #overlay article nav { grid-auto-flow:row; grid-template-columns:repeat(auto-fit,minmax(68px,1fr)); margin:1.5cqw 0 }
+  .stall,.visitor { grid-template-rows:auto }
+  .stall,.stall > div,.visitor,.chapter,.parlor { gap:max(6px,1cqw) }
+  .stall button { padding:5px 3px }
+  .visitor,.chapter { padding-block:5px }
+  #overlay :is(.visitor strong,.visitor span,.chapter b,.fair-stalls b,.choices b) { font-size:max(13px,2cqw) }
+  .visitor > div:first-child { grid-template-columns:max(42px,9cqw) 1fr }
+  .honor-grid section { grid-template-columns:max(24px,4.4cqw) 1fr max(60px,11cqw); height:auto; padding-block:4px }
+  .honor-grid svg { width:100%; height:auto }
+  .fair-stalls button,.wellwishers button,.game-choice button,.levels button { height:auto; padding-block:6px }
+  .parlor { height:auto }
+  .parlor header { justify-content:center }
+  .teller input { min-width:72px; min-height:44px; font-size:16px }
+  .journal { max-height:44dvh }
+  .journal table { table-layout:fixed }
+  #overlay .parlor :is(.poker,.mahjong,.round-result) {
+    grid-template-columns:minmax(0,1fr); grid-template-rows:auto; grid-auto-rows:auto;
+    flex:auto; gap:8px; padding:8px 1cqw;
+  }
+  .opponents { grid-template-columns:minmax(0,1fr) 25% minmax(0,1fr); font-size:max(12px,1.75cqw) }
+  .neighbor,.seat-0 { white-space:normal }
+  .square { grid-template-rows:auto auto auto }
+  .river,.seat-0 .river { max-height:max(55px,8cqw) }
+  .exposed,.poker-hand,.tile-hand,.winning-hand { flex-wrap:wrap; gap:4px 2px }
+  .exposed i,.tile { width:max(18px,3cqw); height:max(26px,4cqw); font-size:max(12px,1.7cqw) }
+  .poker-hand,.tile-hand { padding:8px 0 4px }
+  #overlay .parlor .poker-hand button {
+    flex:0 0 max(29px,4cqw); height:max(46px,7cqw); font-size:max(15px,2.4cqw); margin:0;
+  }
+  .poker-hand button span { font-size:max(14px,2.1cqw) }
+  .parlor .poker-hand button[aria-pressed=true] { transform:translateY(-5px) }
+  .tile-hand .tile,.winning-hand .tile {
+    width:max(32px,5.25cqw); height:max(45px,7.1cqw); font-size:max(16px,3cqw);
+  }
+}
+
+/* 竖屏把长菜单与手牌分行，避免缩小文字或挤掉最右侧操作。 */
+@media (max-width:560px) {
+  .collection,.choices,.honor-grid,.fair-stalls,.parts,.jukebox { grid-template-columns:minmax(0,1fr) }
+  .parts,.front { grid-auto-rows:auto }
+  .wellwishers { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .levels { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .game-choice i { display:none }
+  .neighbor { flex-direction:column }
+  .seat-0 { flex-wrap:wrap }
+  .upgrades button { grid-template-columns:1fr 2fr auto }
+  .prep button { width:auto }
+  #overlay article[data-view="evening"] footer > * { flex-basis:100% }
+  #overlay .street-links { width:100% }
+  #overlay .street-links button { flex:1 1 45% }
+}

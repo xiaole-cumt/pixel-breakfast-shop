@@ -7,11 +7,12 @@ import {clock, signed} from './core/format.mjs'
 import {validateFinance, walletCash, creditReward} from './core/finance.mjs'
 import {recordHeroSpotlight, syncHonors, validateHonors} from './core/honors.mjs'
 import {validateFestival, createFestivalGame, advanceFestival, festivalInput} from './core/festival.mjs'
+import {createNightMarket, advanceNight, nightAction, settleNightMarket} from './core/nightMarket.mjs'
 import {festivalTitles, showFestival, greet, festivalControls, updateFestival, festivalKey} from './render/festivalView.mjs'
 import {createParlor} from './render/parlorView.mjs'
 import {stories, trophies, visitors, createMiniGame} from './core/cameos.mjs'
 import {introActs, sleepDuration} from './render/cutscenes.mjs'
-import {controls, height, width, catArea} from './render/layout.mjs'
+import {controls, nightControls, height, width, catArea} from './render/layout.mjs'
 import {createRenderer, illustration, renderHonor} from './render/renderer.mjs'
 import {honorsButton, honorsPage, honorsAction} from './render/honorsView.mjs'
 import {createTutorial, advanceTutorial, skipTutorial, shouldFreezeForTutorial,
@@ -79,11 +80,12 @@ function newShopGame() {
   return createGame(seed)
 }
 
-// 生成街坊入口，只在过大年时加挂庙会招牌。无参数。
+// 生成街坊入口，营业暂停时不挂夜市招牌。无参数。
 function streetLinks() {
   const fair=game.festival.enabled?'<button name="festival">新春庙会</button>':''
+  const night=game.paused?'':'<button name="night">🌙 深夜宵夜</button>'
   return `<div class="street-links"><button name="parlor" value="lobby">老街茶室</button>
-    <button name="parlor" value="bank">老街钱庄</button>${fair}</div>`
+    <button name="parlor" value="bank">老街钱庄</button>${night}${fair}</div>`
 }
 
 // 即时保存账户、荣誉和新春进度，沿用已确认的晨前店面，避免写入营业中的锅位或采购草稿。无参数。
@@ -154,12 +156,13 @@ function eventDetail(eventId,choice) {
   return notice[choice]+(choice==='heart'?'，交齐得 1 人情':'')
 }
 
-// 桌面按整数倍放大，视口小于原图时仅缩小显示尺寸。无参数。
+// 桌面按整数倍放大，窄屏和触屏用满可用宽高，画布始终按整数倍采样。无参数。
 function resize() {
   const fit=Math.min(window.innerWidth/width,window.innerHeight/height)
-  const scale=Math.max(1,Math.floor(fit))
-  shop.style.width=width*Math.min(fit,scale)+'px'
-  const pixels=Math.ceil(scale*window.devicePixelRatio)
+  const touch=window.matchMedia('(max-width:760px), (pointer:coarse)').matches
+  const scale=touch?fit:Math.min(fit,Math.max(1,Math.floor(fit)))
+  shop.style.width=width*scale+'px'
+  const pixels=Math.ceil(Math.max(1,scale)*window.devicePixelRatio)
   scene.width=width*pixels
   scene.height=height*pixels
   banner.width=width*pixels
@@ -643,7 +646,7 @@ function showPage() {
   if (currentView!==view || view==='evening') {
     const focused=document.activeElement
     const keep=view==='evening' && currentView===view && article.contains(focused) && focused.matches('button')
-    if (view==='evening' && !['evening','parlor','festival'].includes(currentView)) stall=game.tomorrow.eventId==='plain'?'front':'news'
+    if (view==='evening' && !['evening','parlor','festival','night'].includes(currentView)) stall=game.tomorrow.eventId==='plain'?'front':'news'
     currentView=view
     article.dataset.view=view
     overlay.hidden=view==='title' || view==='open'
@@ -682,20 +685,29 @@ function makeButton(item) {
   Object.assign(button.style,{left:x/width*100+'%',top:y/height*100+'%',
     width:w/width*100+'%',height:h/height*100+'%'})
   button.name=item.action
-  if (['gallery','parlor','skipTutorial'].includes(item.action)) button.textContent=item.label
+  if (['gallery','parlor','skipTutorial','night'].includes(item.action)) button.textContent=item.label
   if (item.arg!==undefined) button.value=item.arg
   return button
 }
 
-// 只增删发生变化的热区，避免在按下与抬起之间替换同一张票的按钮。无参数。
+// 根据当前页面启停热区，夜摊使用独立票夹且不推进白天教学。无参数。
 function syncButtons() {
+  if (sequence?.kind==='night') {
+    actions.inert=sequence.market.phase==='done'
+    return updateButtons(nightControls(sequence.market))
+  }
   actions.inert=wall || gallery || sequence!==null || parlor!==null
   if (actions.inert) return
-  const active=new Set()
   const previous=feedback.tutorial.step
   const guide=advanceTutorial(game,feedback.tutorial)
   if (previous!=='done' && feedback.tutorial.step==='done') localStorage.setItem(guidedKey,'true')
-  for (const item of controls(game,sound,lined,guide)) {
+  updateButtons(controls(game,sound,lined,guide))
+}
+
+// 只增删发生变化的热区，避免按下与抬起之间替换同一张票。list 为本帧的按钮描述列表。
+function updateButtons(list) {
+  const active=new Set()
+  for (const item of list) {
     const key=item.action+'-'+item.arg
     active.add(key)
     if (item.action==='honors' && buttons.has(key) && buttons.get(key).getAttribute('aria-label')!==item.label) {
@@ -822,6 +834,73 @@ function leaveStage() {
   sequence=null
   delete article.dataset.kind
   present(performance.now())
+}
+
+// 从标题、账本或晚间摊位开局，保留原页面所用的店铺状态。无参数。
+function startNight() {
+  const now=performance.now()
+  sequence={kind:'night',market:createNightMarket(),start:now,notice:null}
+  currentView=article.dataset.view='night'
+  overlay.hidden=true
+  article.replaceChildren()
+  syncButtons()
+  draw(game,sound,effects,now,lined,sequence)
+  actions.querySelector('[name="start"]').focus({preventScroll:true})
+}
+
+// 一次性入账并展示本局收据。m 为已经收摊的夜市。
+function nightBill(m) {
+  const amount=settleNightMarket(game,m)
+  if (amount>0) {
+    syncHonors(game)
+    saveAccount()
+  }
+  let served=0,sweet=0,salty=0
+  for (const o of m.orders) if (o.status==='served') {
+    served++
+    if (o.actual==='TS') sweet++
+    if (o.actual==='TX') salty++
+  }
+  article.innerHTML=`<h1 id="heading">深夜食堂 · 夜市账单</h1>
+    <p>营业 ${Math.ceil(m.tick/hz)} 秒　送达 ${served} / ${m.orders.length} 单</p>
+    <div class="totals"><span>收入<b>${m.income}</b></span><span>成本<b>${m.cost}</b></span>
+      <span>净赚<b>${signed(m.net)}</b></span></div>
+    <p>甜豆腐脑 ${sweet} 碗　咸豆腐脑 ${salty} 碗</p>
+    <p>对味 ${m.matchedTofu} 次　给反 ${m.wrongTofu} 次</p>
+    <p class="note blue">钱庄入账 ${amount} 文　·　${m.net<0?'亏损不扣现钱':'现钱 '+walletCash(game)+' 文'}</p>
+    <div class="row"><button class="primary" name="night">再来一局</button>
+      <button name="leaveNight">返回</button></div>`
+  overlay.hidden=false
+  article.querySelector('[name="night"]').focus({preventScroll:true})
+}
+
+// 先按 60 Hz 追到当前帧，截止后不再响应旧票。now 为毫秒时钟，action 为可选操作，arg 为菜号、工位或票号。
+function stepNight(now,action,arg) {
+  const m=sequence.market
+  if (m.settled || sequence.frozen) return
+  const frames=Math.floor((now-sequence.start)*hz/1000)-m.tick
+  if (!frames && !action) return
+  advanceNight(m,frames)
+  if (m.phase==='play' && action) nightAction(m,action,arg)
+  for (const event of m.events) {
+    sound.cue(event.kind)
+    if (['serve','lack','leave'].includes(event.kind)) sequence.notice=event
+  }
+  m.events.length=0
+  syncButtons()
+  draw(game,sound,effects,now,lined,sequence)
+  if (m.phase==='done') nightBill(m)
+}
+
+// 分派夜市操作，返回时还原进入前的账页和摊签。name 为按钮名，value 为字符串参数。
+function nightClick(name,value) {
+  if (name==='night') return startNight()
+  if (name==='leaveNight') {
+    leaveStage()
+    shop.querySelector('[name="night"]').focus({preventScroll:true})
+    return
+  }
+  stepNight(performance.now(),name,name==='deliver'?Number(value):value)
 }
 
 // 打开庙会或从活动返回摊位，未完成的局不发红包。无参数。
@@ -1070,6 +1149,7 @@ function miniAction(action,arg) {
 
 // 推进过场画面与音效。now 为本次绘制的单调时钟毫秒数。
 function animateStage(now) {
+  if (sequence.kind==='night') return stepNight(now)
   if (sequence.kind==='festival') {
     stepFestival(now)
     draw(game,sound,effects,sequence.frozen ?? now,lined,sequence)
@@ -1098,6 +1178,7 @@ function animateStage(now) {
 function dispatch(action,arg) {
   const now=performance.now()
   if (parlor) return parlor.click(action,arg)
+  if (action==='night') return startNight()
   if (wall) {
     if (action==='leaveHonors') {
       wall=false
@@ -1219,6 +1300,7 @@ function dispatch(action,arg) {
 
 // 分派过场按钮，拖动结束产生的点击不再额外抬门。name 为按钮名，value 为其字符串参数。
 function stageClick(name,value) {
+  if (sequence.kind==='night') return nightClick(name,value)
   if (sequence.kind==='festival') return festivalClick(name,value)
   switch (name) {
     case 'advanceIntro': return advanceIntro(false)
@@ -1279,6 +1361,10 @@ function release(event) {
 // 处理空格、方向键与数字键，阻止长按重复触发蓄力和翻页。event 为键盘按下事件。
 function keyDown(event) {
   if (event.altKey || event.ctrlKey || event.metaKey) return
+  if (sequence?.kind==='night') {
+    if (event.key==='Escape' && !event.repeat) nightClick(sequence.market.settled?'leaveNight':'close')
+    return
+  }
   if (currentView==='festival' || sequence?.kind==='festival') {
     if (event.key==='Escape' && !event.repeat) return sequence?enterFestival():leaveFestival()
     if (sequence) festivalKey(article,event)
@@ -1362,7 +1448,7 @@ async function click(event) {
 
 // 切出窗口时冻结营业，回到页面后由玩家主动继续。无参数。
 function pause() {
-  if (sequence?.kind==='festival' && !sequence.frozen) sequence.frozen=performance.now()
+  if (['festival','night'].includes(sequence?.kind) && !sequence.frozen) sequence.frozen=performance.now()
   if (sequence?.mode==='play' && !sequence.frozen) {
     sequence.frozen=performance.now()
     sequence.pointer=null
