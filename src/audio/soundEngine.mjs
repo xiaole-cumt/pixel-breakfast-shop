@@ -169,6 +169,41 @@ export class SoundEngine {
       for (const [i,f] of notes.entries()) this.tone(out,f,t+delay+i*gap,len,v)
     }
     switch (kind) {
+      case 'shutterPull':
+        this.noise(out,t,3100,0.09,0.27,1.5)
+        return this.tone(out,[860,1530],t+0.014,0.105,0.16,'triangle')
+      case 'shutterDown':
+        for (let i=0;i<11;i++) {
+          this.noise(out,t+i*0.095,1750-i*110,0.19,0.25)
+          this.tone(out,[440-i*25,130],t+i*0.095,0.115,0.1,'triangle')
+        }
+        return this.tone(out,[145,48],t+1.04,0.16,0.34,'triangle')
+      case 'lullaby':
+        return run([76,72,74,67].map(hz),0.38,0.86,0.13)
+      case 'henshin':
+        this.tone(out,[240,880,3200],t,0.55,0.22,'triangle',0.26)
+        return run([220,330,440,660],0,1.15,0.15,0.36)
+      case 'timerBeep':
+        return run([1040,780],0.135,0.17,0.26)
+      case 'beam':
+        this.tone(out,[1700,2450,130],t,0.88,0.23,'triangle',0.12)
+        this.noise(out,t,980,0.95,0.48)
+        for (let i=0;i<6;i++) this.noise(out,t+0.55+i*0.064,2200+i*490,0.18,0.35)
+        return
+      case 'block':
+        this.noise(out,t,3600,0.07,0.38)
+        return run([610,1450,2780],0,0.43,0.18)
+      case 'copter':
+        for (let i=0;i<6;i++) {
+          this.tone(out,[145,205,152],t+i*0.07,0.105,0.13,'triangle',0.022)
+          this.noise(out,t+i*0.07,560,0.085,0.11)
+        }
+        return
+      case 'actionWave':
+        for (let i=0;i<4;i++) this.tone(out,[300+i*220,640+i*320],t+i*0.065,0.23,0.2,'triangle')
+        return
+      case 'cameoUnlock':
+        return run([72,79,83,86].map(hz),0.085,0.96,0.16)
       case 'rain': case 'cold':
         this.weather=kind
         return

@@ -11,6 +11,7 @@ body {
 canvas { display:block; image-rendering:pixelated }
 #scene { width:100%; height:100% }
 #actions, #overlay { position:absolute; inset:0 }
+#actions[inert] { display:none }
 button {
   font:inherit; font-weight:bold; cursor:pointer; color:inherit; touch-action:manipulation;
 }
@@ -180,3 +181,103 @@ article footer { text-align:left; padding-top:.4cqw; border-top:.22cqw dashed #b
 article footer small { font-size:1.48cqw }
 article footer strong { font-size:2.15cqw }
 article footer button.primary { min-width:29cqw; font-size:2.15cqw }
+
+/* 标题木牌下的图鉴签，保留整块可点区域。 */
+#actions button[name="gallery"] {
+  color:#fff1ce; font-size:2.25cqw; line-height:1; letter-spacing:.18cqw;
+  background:linear-gradient(transparent 10%,#432832 10% 16%,#276560 16% 78%,#163b43 78% 84%,#432832 84% 90%,transparent 90%);
+}
+#actions button[name="gallery"]::before,#actions button[name="gallery"]::after {
+  content:"◆"; color:#ffd674; margin:0 .85cqw; font-size:1.3cqw; vertical-align:middle;
+}
+#actions button[name="gallery"]:hover { color:#ffdc79 }
+.options button.primary { min-width:19cqw }
+
+/* 三张熟客卡共用一页，每张预留两段剧情的位置。 */
+article[data-view="gallery"] { width:93cqw; padding:2.3cqw 2.8cqw; line-height:1.26 }
+article[data-view="gallery"] h1 { margin-bottom:.5cqw }
+.collection {
+  display:grid; grid-template-columns:repeat(3,1fr); gap:1.2cqw; margin-top:1.45cqw;
+}
+.visitor {
+  background:#fffae7; border:.3cqw solid #b27a4c; box-shadow:0 .4cqw #e4b475;
+  display:grid; grid-template-rows:8.6cqw repeat(2,11.6cqw);
+}
+.visitor > div:first-child {
+  display:grid; grid-template-columns:9cqw 1fr; align-items:center; text-align:left;
+  background:#285b59; color:#ffcf79; padding-right:.45cqw;
+}
+.visitor strong { color:#fff4d3; align-self:end; font-size:2.12cqw }
+.visitor span { align-self:start; font-size:1.75cqw; margin-top:.34cqw }
+.visitor > div:first-child canvas { grid-row:span 2; width:8cqw; margin:auto }
+.chapter { display:grid; align-content:center; justify-items:center; gap:.28cqw }
+.chapter + .chapter { border-top:.24cqw dashed #cc9762 }
+.chapter b { font-size:1.89cqw }
+.chapter small { font-size:1.52cqw }
+.chapter canvas { width:3.05cqw; margin-right:.4cqw }
+.chapter .locked { opacity:.78; filter:grayscale(1) }
+.chapter .collected { color:#226250 }
+.chapter button { min-height:4.1cqw; min-width:15cqw; font-size:1.7cqw; padding:0 }
+.badge { color:#ce742b }
+article[data-view="gallery"] .row button { min-height:5.5cqw }
+
+/* 过场直接铺满同一张画布，避免账页底色压暗像素画。 */
+#overlay:has(article[data-view="stage"]) { background:transparent }
+article[data-view="stage"] {
+  width:100%; height:100%; padding:0; border:0; background:none; box-shadow:none;
+  overflow:hidden; touch-action:none;
+}
+article[data-view="stage"]::before,article[data-view="stage"]::after { content:none }
+article[data-view="stage"] > h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+article[data-view="stage"] button { touch-action:none }
+#overlay article[data-view="stage"] .surface {
+  position:absolute; inset:0; width:100%; height:100%; padding:0; border:0; min-width:0;
+  background:transparent; box-shadow:none; transform:none; color:#fff9e3;
+}
+article[data-view="stage"] .surface:focus-visible { outline-offset:-.5cqw; outline-color:#ffd278 }
+.skip,.strip,.speaker,.wave,.battle,.lanes span { position:absolute }
+.skip,.wave {
+  top:1.3cqw; right:1.6cqw; min-height:5cqw; min-width:14cqw; font-size:1.8cqw;
+}
+.dialogue {
+  position:absolute; inset:76% 0 5.5%; background:#24233e;
+  font-size:2.32cqw; line-height:4.86cqw; white-space:pre-line; text-align:left; padding:0 6cqw;
+}
+.prompt { position:absolute; bottom:.7cqw; right:3cqw; color:#ffd985; font-size:1.64cqw }
+.surface[name="pull"] { cursor:grab }
+.surface[name="pull"]:active { cursor:grabbing }
+.strip {
+  white-space:nowrap; bottom:1.45cqw; left:50%; transform:translateX(-50%);
+  background:#24233eea; padding:.75cqw 2cqw; border:.25cqw solid #efbc78; color:#ffefc3;
+}
+.strip b { display:inline-block; width:5.6cqw; color:#ffd374; font-variant-numeric:tabular-nums }
+article[data-kind="sleep"] .strip { left:auto; right:2cqw; transform:none; font-size:1.55cqw }
+.talk,.outcome {
+  position:absolute; bottom:1.7cqw; left:3cqw; width:94cqw;
+  color:#fff9e3; background:#24233ef7; border:.35cqw solid #e1a660;
+  box-shadow:0 0 0 .45cqw #271d30; padding:2.7cqw 2.6cqw 1.6cqw;
+  font-size:2.1cqw; line-height:1.62;
+}
+.talk { display:block; text-align:left }
+.speaker {
+  display:flex; align-items:center; top:-4.5cqw; left:2.5cqw; padding:0 1.65cqw 0 .5cqw;
+  color:#ffdf89; background:#88312b; border:.32cqw solid #edb568;
+}
+.speaker canvas { width:5.5cqw }
+.talk b { position:absolute; right:2.2cqw; top:-4.1cqw; color:#ffde88; background:#24233e; padding:0 1cqw }
+.talk small,.outcome small { color:#ffd888; margin-top:.64cqw; font-size:1.78cqw }
+.outcome { padding:1.25cqw 2cqw; font-size:1.98cqw }
+.outcome h1 { color:#ffdf89; font-size:2.7cqw; margin:0 0 .4cqw }
+.outcome .row { margin:.65cqw 0 .3cqw }
+.outcome button { min-height:5cqw; color:#44282a }
+
+/* 格挡键放在护盾与统计之间，光波键避开能量槽和倒计时。 */
+.battle { width:36cqw; left:32cqw; bottom:.8cqw; min-height:6.1cqw; font-size:2.25cqw; background:#ffbf4f }
+.wave { right:13cqw; top:1cqw; width:22cqw; background:#ffce59 }
+.lanes { position:absolute; inset:0; display:grid; grid-template-columns:repeat(3,1fr) }
+#overlay article[data-view="stage"] .lanes button { position:relative }
+.lanes span {
+  left:12%; right:12%; bottom:1cqw; padding:1.1cqw 0; color:#502f2d; background:#ffdf99;
+  border:.38cqw solid #452537; box-shadow:inset 0 -.45cqw #ce894a,0 .36cqw #452537;
+}
+.lanes button:hover span,.lanes button:active span { background:#ffbd4a }
