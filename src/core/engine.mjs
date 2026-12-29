@@ -1,4 +1,6 @@
 import {days, guests, recipes, upgrades} from './config.mjs'
+import {newFinance,validateFinance,walletCash,accrueInterest} from './finance.mjs'
+import {newFestival,validateFestival,settleFestival} from './festival.mjs'
 import {goods,newShop,recipe,draft,preview,regulars,regularTicket,saleTag,validateShop} from './market.mjs'
 import {ordinarySeed,eventTicket,forecast,validateEvent} from './events.mjs'
 import {cameoAt,newCameos,validateCameos,serveCameo,completeCameo,createMiniGame,miniInput,advanceMiniGame} from './cameos.mjs'
@@ -49,7 +51,7 @@ function morning(day,shop,event,sale) {
 // 创建全新店铺。seed 为首日无符号整数种子，无参使用平常日校准路线。
 export function createGame(seed=ordinarySeed) {
   return {...morning(1,newShop(),{seed,eventId:'plain',choice:null},null), screen:'title', pages:[], upgrade:'none', pinned:false,
-    boat:false, cameos:newCameos(), miniGame:null, events:[]}
+    boat:false, cameos:newCameos(), finance:newFinance(), festival:newFestival(), miniGame:null, events:[]}
 }
 // 导出已确认的晨前计划和历史账页。g 是尚未开门的店铺。
 export function exportSave(g) {
@@ -57,13 +59,20 @@ export function exportSave(g) {
   const {day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale,cameos}=g
   validateEvent(day,g,true)
   validateCameos(cameos)
-  return JSON.stringify({version:5,day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale,cameos})
+  const {finance,festival}=g
+  validateFestival(festival,day)
+  validateFinance(finance,day)
+  walletCash(g)
+  // 未办理金融业务时保留第五版格式，使用钱庄后的第六版强制携带账户。
+  const active=finance.ledger.length || finance.deposit || finance.debt || finance.cashAdjust
+  return JSON.stringify({version:active?6:5,day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale,cameos,
+    finance:active?finance:undefined,festival})
 }
 // 从存档重建晨前进度，不重放采购与音效。json 是导出的存档字符串。
 export function restoreGame(json) {
   const save=JSON.parse(json)
   const {version,day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale}=save
-  if (![2,3,4,5].includes(version) || !Number.isSafeInteger(day) || day<2 || !Array.isArray(pages) || pages.length!==day-1)
+  if (![2,3,4,5,6].includes(version) || !Number.isSafeInteger(day) || day<2 || !Array.isArray(pages) || pages.length!==day-1)
     throw Error('存档版本、日序或账页数量错误')
   if (!['B','M'].includes(prep) || !Object.hasOwn(upgrades,upgrade) ||
       typeof pinned!=='boolean' || typeof boat!=='boolean') throw Error('存档晨前计划错误')
@@ -91,7 +100,19 @@ export function restoreGame(json) {
   if (event.eventId!=='plain' && event.eventId===pages.at(-1).eventId) throw Error('存档连续重复特殊牌')
   const cameos=version<5 && !Object.hasOwn(save,'cameos')?newCameos():save.cameos
   validateCameos(cameos)
-  return {...morning(day,shop,event,tag),screen:'prep',pages,prep,upgrade,pinned,boat,cameos,miniGame:null,events:[]}
+  const finance=version<6 && !Object.hasOwn(save,'finance')?newFinance():save.finance
+  validateFinance(finance,day)
+  walletCash({pages,finance})
+  // 钱庄上线时的第六版存档也可能尚无庙会进度。
+  const festival=Object.hasOwn(save,'festival')?save.festival:newFestival()
+  validateFestival(festival,day)
+  return {...morning(day,shop,event,tag),screen:'prep',pages,prep,upgrade,pinned,boat,cameos,finance,festival,miniGame:null,events:[]}
+}
+// 按采购后账面余额预结次晨利息。g 为店铺，balance 为本晚最终余额。
+function nextFinance(g,balance) {
+  const finance={...g.finance}
+  accrueInterest({day:g.day+1,pages:[{balance}],finance})
+  return finance
 }
 // 校验已挂牌菜品库存。g 为店铺。
 function check(g) {
@@ -273,10 +294,10 @@ function deliver(g,id) {
 export function replayDay(g) {
   if (g.miniGame || g.day<3 || !['ledger','album'].includes(g.screen) || g.pages.length!==g.day || !g.openingPlan)
     fail(g,'当前不可重玩今天')
-  const {shop,sale,prep,seed,eventId,choice,cameos}=g.openingPlan
+  const {shop,sale,prep,seed,eventId,choice,cameos,finance,festival}=g.openingPlan
   const fresh=morning(g.day,shop,{seed,eventId,choice},sale)
   g.pages.pop()
-  Object.assign(g,fresh,{screen:'prep',prep,cameos,events:[]})
+  Object.assign(g,fresh,{screen:'prep',prep,cameos,finance,festival,events:[]})
 }
 // 处理奇遇弹窗操作。g 为店铺，action 为指令，arg 为剧情编号或含 action、arg 的玩法输入。
 function cameoAction(g,action,arg) {
@@ -315,15 +336,20 @@ function cameoAction(g,action,arg) {
   }
   fail(g,'奇遇中禁止 '+action)
 }
-// 处理玩家指令。g 是店铺，action 是动作，arg 是菜号、票号、工位或选项。
+// 处理玩家指令。g 是店铺，action 是动作，arg 是菜号、票号、工位、选项或庙会终局。
 export function act(g,action,arg) {
   check(g)
   if (g.miniGame || ['startCameo','replayCameo','cameoInput','retryCameo','exitCameo','completeCameo'].includes(action))
     return cameoAction(g,action,arg)
+  if (action==='settleFestival') return settleFestival(g,arg)
   if (action==='replayDay') return replayDay(g)
   if (action==='close' && g.pages.length===g.day) fail(g,'账页重复结账')
   switch (g.screen) {
     case 'title':
+      if (action==='toggleFestival') {
+        g.festival.enabled=!g.festival.enabled
+        return g.festival.enabled
+      }
       if (action==='begin') { g.cameos.introSeen=true; g.screen='prep'; emit(g,'door'); return }
       break
     case 'prep':
@@ -337,7 +363,8 @@ export function act(g,action,arg) {
         if (g.day>=3) {
           validateEvent(g.day,g,true)
           const {shop,sale,prep,seed,eventId,choice}=g
-          g.openingPlan={shop:structuredClone(shop),cameos:structuredClone(g.cameos),sale,prep,seed,eventId,choice}
+          g.openingPlan={shop:structuredClone(shop),cameos:structuredClone(g.cameos),
+            finance:structuredClone(g.finance),festival:structuredClone(g.festival),sale,prep,seed,eventId,choice}
         }
         prepare(g,g.prep)
         if (g.shop.extra!==null) {
@@ -410,7 +437,8 @@ export function act(g,action,arg) {
     case 'shop':
       if (action==='buy' && Object.hasOwn(upgrades,arg)) {
         const page=g.pages[0], cost=upgrades[arg].cost
-        if (cost>0 && page.balance<cost) fail(g,'升级表余额不足 '+arg)
+        if (cost>0 && walletCash(g)<cost) fail(g,'升级表余额不足 '+arg)
+        const finance=nextFinance(g,page.balance-cost)
         page.spent=cost
         page.balance-=cost
         g.upgrade=arg
@@ -418,7 +446,7 @@ export function act(g,action,arg) {
           g.shop.owned.push(arg)
           g.shop.parts[arg==='iron'?'pan':'pot']=arg
         }
-        Object.assign(g,morning(2,g.shop,{...forecast(g.day,g.seed,g.eventId),choice:null},null),{screen:'prep'})
+        Object.assign(g,morning(2,g.shop,{...forecast(g.day,g.seed,g.eventId),choice:null},null),{screen:'prep',finance})
         return
       }
       break
@@ -437,13 +465,14 @@ export function act(g,action,arg) {
         return
       }
       if (action==='confirm') {
-        const {shop,event,spent,balance,affordable,purchases}=preview(g)
+        const {shop,event,spent,balance,purchases}=preview(g)
         validateEvent(g.day+1,event,true)
-        if (!affordable) fail(g,'采购表余额不足')
+        if (spent>0 && spent>walletCash(g)) fail(g,'采购表余额不足')
         const next=morning(g.day+1,shop,event,g.sale)
+        const finance=nextFinance(g,balance)
         Object.assign(g.pages.at(-1),{spent,balance,purchases})
         if (g.draft.expand) emit(g,'hammer')
-        Object.assign(g,next,{screen:'prep'})
+        Object.assign(g,next,{screen:'prep',finance})
         return
       }
       break

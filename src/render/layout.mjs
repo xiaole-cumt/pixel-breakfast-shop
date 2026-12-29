@@ -17,6 +17,7 @@ export function stoves(g) {
 }
 export const shutter=[164,154,152,36]
 export const titleSound=[[171,222,65,34],[244,222,65,34]]
+export const festivalSwitch=[64,222,101,34], festivalGate=[315,222,101,34]
 export const bookSound=[[374,222,32,40],[408,222,32,40]]
 export const pause=[442,222,34,40], close=riderSign
 
@@ -39,7 +40,11 @@ export function controls(g,sound,lined=false) {
   const tiles=g.screen==='title'?titleSound:bookSound
   if (g.screen==='title') {
     add(shutter,'拉开卷帘门','begin')
+    add([77,190,104,32],'老街茶室','parlor','lobby')
     add([186,190,108,32],'奇遇图鉴','gallery')
+    add([299,190,104,32],'老街钱庄','parlor','bank')
+    add(festivalSwitch,'过大年：'+(g.festival.enabled?'开':'关'),'toggleFestival')
+    if (g.festival.enabled) add(festivalGate,'新春庙会','festival')
   }
   add(tiles[0],'音乐'+(sound.music?'开':'关'),'toggle','music')
   add(tiles[1],'音效'+(sound.effects?'开':'关'),'toggle','effects')

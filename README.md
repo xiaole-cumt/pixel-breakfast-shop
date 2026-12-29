@@ -2,7 +2,7 @@
 
 一款温暖的中式市井像素经营游戏。清晨拉开卷帘门，在蒸笼、饼铛和豆浆锅之间照看四款早点。第一天记住街坊的口味，第二天试着在他进门前装好早饭。
 
-**当前版本为 v0.5.0**（零外部依赖纯原生 Web 实现，含四幕返乡开场序章、每日拉卷帘门与入睡仪式感动画、三大动漫致敬彩蛋熟客好感度与四大迷你玩法、完整两日核心、许姨早市商店、厨具购买与分支改件、沿墙堂食/双开间扩张、外卖配送、熟客与蓝票团单、五张天气/市井随机事件及第七夜老街合照）。
+**当前版本为 v0.6.0**（零外部依赖纯原生 Web 实现，含过大年年味版本与四大新春庙会活动、常驻老街金融钱庄与斗地主/麻将棋牌茶室、四幕返乡开场序章、每日拉卷帘门与入睡仪式感动画、三大动漫致敬彩蛋熟客好感度与四大迷你玩法、以及完整的早点铺七日经营与随机事件循环）。
 
 ## 快速游玩与测试
 
@@ -10,11 +10,11 @@
 # 本地启动（默认 http://127.0.0.1:4173/）
 node serve.mjs
 
-# 运行全部 43 项核心与扩展单元测试
-node --test tests/core.test.mjs tests/v02.test.mjs tests/v03.test.mjs tests/v04.test.mjs tests/v05.test.mjs
+# 运行全部 61 项核心与扩展单元测试
+node --test tests/core.test.mjs tests/v02.test.mjs tests/v03.test.mjs tests/v04.test.mjs tests/v05.test.mjs tests/v06_parlor.test.mjs tests/v06_festival.test.mjs
 ```
 
-> 本仓库已配置 `.github/workflows/deploy-pages.yml`：推送至 `main` 分支并在 GitHub 仓库 `Settings → Pages` 将 Source 选为 **GitHub Actions**，即可自动跑通 43 项测试并发布为永久在线链接分享给朋友游玩。
+> 本仓库已配置 `.github/workflows/deploy-pages.yml`：推送至 `main` 分支并在 GitHub 仓库 `Settings → Pages` 将 Source 选为 **GitHub Actions**，即可自动跑通 61 项测试并发布为永久在线链接分享给朋友游玩。
 
 ## 文档导航
 
