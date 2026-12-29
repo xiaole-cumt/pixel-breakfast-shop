@@ -391,6 +391,15 @@ export class SoundEngine {
         return run([523,659,784],0.025,1.25,0.18,0.23)
       case 'basketStart': case 'basketReady': return run([320,370],0.11,0.24,kind==='basketReady'?0.4:0.24)
       case 'panStart': return this.noise(out,t,4200,0.18,0.48)
+      case 'sizzleGrill':
+        // 油滴落炭时接连爆开，细碎的火星逐渐稀疏。
+        for (const [i,delay] of [0,0.016,0.043,0.055,0.09,0.14,0.21].entries())
+          this.noise(out,t+delay,4200+850*(i%3),0.036,0.44-i*0.04,1.3)
+        return
+      case 'brothLadle':
+        // 两个气泡先后冒出，后一个更轻。
+        this.tone(out,[260,420],t,0.15,0.22,'sine',0.016,0.065)
+        return this.tone(out,[260,420],t+0.1,0.12,0.14,'sine',0.012,0.05)
       case 'fryerStart': return this.noise(out,t,2800,0.22,0.54)
       case 'chopsticks': return run([1680,1950],0.042,0.055,0.22)
       case 'fryerReady':

@@ -10,10 +10,10 @@ const types={html:'text/html',css:'text/css',mjs:'text/javascript'}
 // 仅发布游戏资源，启动时一次读完，缺失文件立即报告路径。
 const files=new Map()
 for (const path of ['index.html','styles.css','src/main.mjs','src/core/config.mjs',
-  'src/core/finance.mjs','src/core/honors.mjs','src/core/cards.mjs','src/core/mahjong.mjs','src/core/festival.mjs',
+  'src/core/finance.mjs','src/core/honors.mjs','src/core/cards.mjs','src/core/mahjong.mjs','src/core/festival.mjs','src/core/nightMarket.mjs',
   'src/core/engine.mjs','src/core/cameos.mjs','src/core/events.mjs','src/core/market.mjs','src/core/orders.mjs','src/core/format.mjs','src/art/pixels.mjs','src/art/palette.mjs',
   'src/art/sprites.mjs','src/art/cameoSprites.mjs','src/render/layout.mjs','src/render/cutscenes.mjs',
-  'src/art/festivalSprites.mjs','src/render/festivalRenderer.mjs','src/render/festivalView.mjs','src/render/parlorView.mjs',
+  'src/art/festivalSprites.mjs','src/render/festivalRenderer.mjs','src/render/nightRenderer.mjs','src/render/festivalView.mjs','src/render/parlorView.mjs',
   'src/render/honorsView.mjs','src/render/tutorial.mjs','src/render/renderer.mjs','src/audio/soundEngine.mjs']) {
   files.set('/'+path,{data:await readFile(new URL(path,import.meta.url)),type:types[path.split('.').at(-1)]})
 }

@@ -2,6 +2,7 @@ import {canClose,missing,hz} from '../core/engine.mjs'
 import {guests,recipes} from '../core/config.mjs'
 import {visitors} from '../core/cameos.mjs'
 import {tableBlocked,tooLateToPack} from '../core/orders.mjs'
+import {nightGuests,nightRecipes} from '../core/nightMarket.mjs'
 
 export const width=480, height=270
 export const tableSign=[12,32,108,32], tableSignB=[128,28,108,32]
@@ -17,8 +18,52 @@ export function stoves(g) {
   return areas
 }
 export const shutter=[164,154,152,36]
-export const titleSound=[[171,222,65,34],[244,222,65,34]]
-export const festivalSwitch=[64,222,101,34], festivalGate=[315,222,101,34]
+export const titleSound=[[124,224,65,36],[194,224,65,36]]
+export const festivalSwitch=[18,224,101,36], festivalGate=[371,224,91,36]
+export const nightGate=[264,224,102,36]
+export const nightTickets=[[6,47,152,63],[164,47,152,63],[322,47,152,63]]
+export const nightStoves={grill:[5,135,150,91],soup:[159,135,150,91],tofu:[313,135,162,91]}
+export const nightClose=[413,5,62,38]
+
+// 将空闲木桶的两把勺子分到左右半区。dish 为甜或咸豆腐脑的菜号。
+export function ladleArea(dish) {
+  const [x,y,w,h]=nightStoves.tofu
+  if (dish!=='TS' && dish!=='TX') throw Error('未知豆腐脑口味 '+dish)
+  return [dish==='TS'?x:x+w/2,y,w/2,h]
+}
+
+// 判断票夹能否交付及是否只能给反口味。m 为本局夜市，dish 为点单菜号。
+export function nightAvailability(m,dish) {
+  if (m.stock[dish]) return '交付'
+  if (dish==='TS' && m.stock.TX) return '给咸'
+  if (dish==='TX' && m.stock.TS) return '给甜'
+  return '待做'
+}
+
+// 只为本帧允许的操作挂按钮，交付始终绑定票号。m 为本局夜市。
+export function nightControls(m) {
+  const list=[]
+  if (m.phase==='done') return list
+  for (const o of m.slots) if (o) {
+    const label=nightGuests[o.guest].name+' · '+nightRecipes[o.dish].name+' · '+nightAvailability(m,o.dish)
+    list.push({rect:nightTickets[o.slot],action:'deliver',arg:o.id,label})
+  }
+  for (const [key,s] of Object.entries(m.stations)) {
+    const rect=nightStoves[key]
+    switch (s.phase) {
+      case 'idle':
+        for (const [arg,recipe] of Object.entries(nightRecipes)) if (recipe.station===key)
+          list.push({rect:key==='tofu'?ladleArea(arg):rect,action:'start',arg,label:'制作'+recipe.name})
+        break
+      case 'heat': break
+      case 'flip': list.push({rect,action:'flip',arg:key,label:'撒孜然'}); break
+      case 'ready': list.push({rect,action:'collect',arg:key,label:'收餐 '+nightRecipes[s.dish].name}); break
+      default: throw Error('夜市工位阶段异常 '+s.phase)
+    }
+  }
+  list.push({rect:nightClose,action:'close',label:'提前收摊'})
+  return list
+}
 export const bookSound=[[374,222,32,40],[408,222,32,40]]
 export const pause=[442,222,34,40], close=riderSign
 export const skipGuide=[396,23,78,32]
@@ -61,6 +106,7 @@ export function controls(g,sound,lined=false,guide=null) {
     const count=g.honors.unlocked.length-g.honors.claimed.length
     add([290,190,82,32],'荣誉墙'+(count?'，'+count+' 项待领':''),'honors')
     add(festivalSwitch,'过大年：'+(g.festival.enabled?'开':'关'),'toggleFestival')
+    add(nightGate,'🌙 深夜宵夜','night')
     if (g.festival.enabled) add(festivalGate,'新春庙会','festival')
   }
   add(catArea(g),'摸摸三花猫','petCat')
