@@ -2,6 +2,7 @@ import {days, guests, recipes, upgrades} from './config.mjs'
 import {newFinance,validateFinance,walletCash,accrueInterest} from './finance.mjs'
 import {newHonors,validateHonors,syncHonors,claimHonor,petCalico,setJukebox} from './honors.mjs'
 import {newSocial,validateSocial,drawFortune} from './social.mjs'
+import {newDecor,validateDecor,buyDecor,equipDecor,setSlogan,collectDecorBonus} from './decor.mjs'
 import {newFestival,validateFestival,settleFestival} from './festival.mjs'
 import {goods,newShop,recipe,draft,preview,regulars,regularTicket,saleTag,validateShop} from './market.mjs'
 import {ordinarySeed,eventTicket,forecast,validateEvent} from './events.mjs'
@@ -54,7 +55,7 @@ function morning(day,shop,event,sale) {
 export function createGame(seed=ordinarySeed) {
   return {...morning(1,newShop(),{seed,eventId:'plain',choice:null},null), screen:'title', pages:[], upgrade:'none', pinned:false,
     boat:false, cameos:newCameos(), finance:newFinance(), festival:newFestival(), honors:newHonors(),
-    social:newSocial(), miniGame:null, events:[]}
+    social:newSocial(), decor:newDecor(), miniGame:null, events:[]}
 }
 // 导出已确认的晨前计划和历史账页。g 是尚未开门的店铺。
 export function exportSave(g) {
@@ -62,16 +63,17 @@ export function exportSave(g) {
   const {day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale,cameos}=g
   validateEvent(day,g,true)
   validateCameos(cameos)
-  const {finance,festival,honors,social}=g
+  const {finance,festival,honors,social,decor}=g
   validateFestival(festival,day)
   validateFinance(finance,day)
   validateHonors(honors,day)
   validateSocial(social,day)
+  validateDecor(decor,day)
   walletCash(g)
   // 未办理金融业务时保留第五版格式，使用钱庄后的第六版强制携带账户。
   const active=finance.ledger.length || finance.deposit || finance.debt || finance.cashAdjust
   return JSON.stringify({version:active?6:5,day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale,cameos,
-    finance:active?finance:undefined,festival,honors,social})
+    finance:active?finance:undefined,festival,honors,social,decor})
 }
 // 从旧账页、最近的金融流水和年兽匾额恢复可核实的进度。pages 为账页，finance 为账户，festival 为庙会记录。
 function migrateHonors(pages,finance,festival) {
@@ -93,7 +95,7 @@ function migrateHonors(pages,finance,festival) {
 export function restoreGame(json) {
   const save=JSON.parse(json)
   const {version,day,shop,pages,prep,upgrade,pinned,boat,seed,eventId,choice,sale}=save
-  if (![2,3,4,5,6,7,8,9].includes(version) || !Number.isSafeInteger(day) || day<2 || !Array.isArray(pages) || pages.length!==day-1)
+  if (![2,3,4,5,6,7,8,9,10].includes(version) || !Number.isSafeInteger(day) || day<2 || !Array.isArray(pages) || pages.length!==day-1)
     throw Error('存档版本、日序或账页数量错误')
   if (!['B','M'].includes(prep) || !Object.hasOwn(upgrades,upgrade) ||
       typeof pinned!=='boolean' || typeof boat!=='boolean') throw Error('存档晨前计划错误')
@@ -132,7 +134,9 @@ export function restoreGame(json) {
   // 只有缺少整个字段的旧档才初始化求签记录，已写入的空值或残缺记录必须报错。
   const social=Object.hasOwn(save,'social')?save.social:newSocial()
   validateSocial(social,day)
-  const g={...morning(day,shop,event,tag),screen:'prep',pages,prep,upgrade,pinned,boat,cameos,finance,festival,honors,social,miniGame:null,events:[]}
+  const decor=Object.hasOwn(save,'decor')?save.decor:newDecor()
+  validateDecor(decor,day)
+  const g={...morning(day,shop,event,tag),screen:'prep',pages,prep,upgrade,pinned,boat,cameos,finance,festival,honors,social,decor,miniGame:null,events:[]}
   syncHonors(g,false)
   return g
 }
@@ -331,10 +335,10 @@ function deliver(g,id) {
 export function replayDay(g) {
   if (g.miniGame || g.day<3 || !['ledger','album'].includes(g.screen) || g.pages.length!==g.day || !g.openingPlan)
     fail(g,'当前不可重玩今天')
-  const {shop,sale,prep,seed,eventId,choice,cameos,finance,festival,honors,social}=g.openingPlan
+  const {shop,sale,prep,seed,eventId,choice,cameos,finance,festival,honors,social,decor}=g.openingPlan
   const fresh=morning(g.day,shop,{seed,eventId,choice},sale)
   g.pages.pop()
-  Object.assign(g,fresh,{screen:'prep',prep,cameos,finance,festival,honors,social,events:[]})
+  Object.assign(g,fresh,{screen:'prep',prep,cameos,finance,festival,honors,social,decor,events:[]})
 }
 // 处理奇遇弹窗操作。g 为店铺，action 为指令，arg 为剧情编号或含 action、arg 的玩法输入。
 function cameoAction(g,action,arg) {
@@ -374,13 +378,16 @@ function cameoAction(g,action,arg) {
   }
   fail(g,'奇遇中禁止 '+action)
 }
-// 处理玩家指令。g 是店铺，action 是动作，arg 是菜号、票号、工位、选项、荣誉编号、曲目或庙会终局。
+// 处理玩家指令。g 是店铺，action 是动作，arg 是菜号、票号、工位、装潢或其他选项、荣誉编号、曲目或庙会终局。
 export function act(g,action,arg) {
   check(g)
   if (g.miniGame || ['startCameo','replayCameo','cameoInput','retryCameo','exitCameo','completeCameo'].includes(action))
     return cameoAction(g,action,arg)
   if (action==='claimHonor') return claimHonor(g,arg)
   if (action==='drawFortune') return drawFortune(g)
+  if (action==='buyDecor') return buyDecor(g,arg)
+  if (action==='equipDecor') return equipDecor(g,arg)
+  if (action==='setSlogan') return setSlogan(g,arg)
   if (action==='petCat') return petCalico(g)
   if (action==='setTrack') return setJukebox(g,arg)
   if (action==='settleFestival') {
@@ -407,13 +414,15 @@ export function act(g,action,arg) {
       }
       if (action==='open') {
         if (g.group && !g.group.prep.includes(g.prep)) fail(g,'团单表 预制菜无效 '+g.prep)
+        // 快照取自招财入账前，入账成功后再提交，重玩时可原样恢复晨前余额与挂牌状态。
+        let openingPlan=null
         if (g.day>=3) {
           validateEvent(g.day,g,true)
-          const {shop,sale,prep,seed,eventId,choice}=g
-          g.openingPlan={shop:structuredClone(shop),cameos:structuredClone(g.cameos),
-            finance:structuredClone(g.finance),festival:structuredClone(g.festival),honors:structuredClone(g.honors),
-            social:structuredClone(g.social),sale,prep,seed,eventId,choice}
+          const {shop,sale,prep,seed,eventId,choice,cameos,finance,festival,honors,social,decor}=g
+          openingPlan=structuredClone({shop,sale,prep,seed,eventId,choice,cameos,finance,festival,honors,social,decor})
         }
+        collectDecorBonus(g)
+        g.openingPlan=openingPlan
         prepare(g,g.prep)
         if (g.shop.extra!==null) {
           prepare(g,g.shop.extra)

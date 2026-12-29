@@ -9,8 +9,8 @@ export const stakes={
 }
 const rewardNotes={honor:'荣誉赏金',catTip:'招财猫小费',heroBonus:'护街红包',comboTip:'连击小费',
   nian_battle:'年兽赏金',firecrackers:'炮仗红包',lantern_riddles:'灯谜赏钱',pitch_pot:'投壶雅礼',
-  nightMarket:'深夜宵夜盈利',fortune:'红竹求签赏金'}
-const notes={deposit:'存钱',withdraw:'取钱',borrow:'借款',repay:'还款',
+  nightMarket:'深夜宵夜盈利',fortune:'红竹求签赏金',decorBonus:'招财猫开摊赏金'}
+const notes={deposit:'存钱',withdraw:'取钱',borrow:'借款',repay:'还款',decor:'老街装潢铺',
   depositInterest:'存息',debtInterest:'借息',cards:'斗地主',mahjong:'麻将',...rewardNotes}
 
 // 建立独立的钱庄账户。无参数。
@@ -41,7 +41,7 @@ export function validateFinance(f,day) {
         typeof row.note!=='string' || !row.note.trim()) throw Error('金融流水格式错误')
     money(row.cashAfter)
     const amount=money(row.amount)
-    if (['deposit','repay','debtInterest'].includes(row.kind)?amount>=0:
+    if (['deposit','repay','debtInterest','decor'].includes(row.kind)?amount>=0:
         ['cards','mahjong'].includes(row.kind)?Math.abs(amount)>120:amount<=0)
       throw Error('金融流水金额错误')
     previous=row.day
@@ -86,6 +86,13 @@ export function transact(g,kind,amount) {
   }
   syncHonors(g)
   return row
+}
+
+// 只用现钱支付装潢费。g 为店铺，amount 为正整数文数。
+export function spendDecor(g,amount) {
+  if (money(amount)<=0) throw Error('装潢金额必须为正整数')
+  if (amount>walletCash(g)) throw Error('装潢现钱不足')
+  return post(g,'decor',-amount,-amount,g.finance.deposit,g.finance.debt)
 }
 
 // 记入活动奖励。g 为店铺，kind 为活动编号，amount 为奖励文数。

@@ -8,6 +8,7 @@ import {drawIntro,drawShutter,drawSleep,drawMiniGame} from './cutscenes.mjs'
 import {drawFestival} from './festivalRenderer.mjs'
 import {drawNight} from './nightRenderer.mjs'
 import {drawHonorBanner} from './honorsView.mjs'
+import {decorWidth,drawWall,drawHanging,drawCounterDecor} from './decorSprites.mjs'
 import {drawTutorialOverlay,drawJuice,nextGoalHint} from './tutorial.mjs'
 import {guests,recipes} from '../core/config.mjs'
 import {missing,hz,canClose,regularHint} from '../core/engine.mjs'
@@ -275,7 +276,9 @@ function cover(g,f,sound) {
     box(x+2,0,14,218,'#81402f')
     box(x+4,0,3,218,'#ad5e3e')
     box(x+3,15,13,176,'#672e2880')
+    drawWall(g.decor.wall,x+2,24,15,177)
   }
+  drawWall(g.decor.wall,17,24,446,21)
   for (const x of [143,337]) {
     box(x-3,0,6,68,ink)
     box(x-1,0,2,68,honey)
@@ -287,6 +290,7 @@ function cover(g,f,sound) {
     couplets(75,405,39,14,label)
   } else for (const x of [46,434]) lamp(x,60,true)
   awning(true,1)
+  drawHanging(g,f)
   if (festive && g.festival.plaque) plaque(240,36,label,11)
   // 木匾采用两道金线和四角回纹，字影与字面分开绘制。
   cut(95,51,290,77,'#39222b66',5)
@@ -313,6 +317,7 @@ function cover(g,f,sound) {
   label('老街早点 · 巷口消息',240,121,11,cream)
   for (const [i,x] of [84,393,158,317].entries()) glint(x,89+i*22,cream,2+(f+i)%2)
   counter(201,true)
+  drawCounterDecor(g,f,label)
   // 红格餐巾与前景大蒸笼。
   box(0,220,138,50,'#ffdfa0')
   for (let i=0;i<14;i++) box(i*10,220,5,50,'#cc403982')
@@ -612,6 +617,7 @@ function storefront(g,f,phase,effects,lined) {
     for (const x of [124,356]) lantern(x,0,20,f,7)
   } else for (const x of [136,344]) lamp(x,29,false)
   awning(false,phase)
+  drawHanging(g,f)
   if (g.eventId==='rain') springRain(g.tick)
   if (g.eventId==='snow') lightSnow(g.tick)
   if (g.eventId==='cold') coldMist(g.tick)
@@ -634,6 +640,7 @@ function storefront(g,f,phase,effects,lined) {
     box(24*j,65,2,36,'#5b312b')
     box(24*j+3,65,1,36,'#995d42')
   }
+  drawWall(g.decor.wall,0,60,width,44)
   // 第二天的旧票占据左柱，临时把左联挪到前两格票夹之间。
   const pinned=g.day===2 && g.pinned && !hint
   if (festive) couplets(pinned?124:6,474,23,8,label)
@@ -799,7 +806,10 @@ function station(g,key,area,f,bright,effects) {
   cut(x,y,w,h,ink)
   cut(x+1,y+1,w-2,h-2,light)
   cut(x+3,y+3,w-6,h-6,bright?'#d9945b':'#b57049')
-  for (let i=0;i<33;i++) box(x+5+grain(i,w-29),y+5+grain(i+15,65),18,1,'#88443150')
+  // 灶后墙先铺砖，再画厨具、蒸汽和工序按钮。
+  if (g.decor.wall==='classic') {
+    for (let i=0;i<33;i++) box(x+5+grain(i,w-29),y+5+grain(i+15,65),18,1,'#88443150')
+  } else drawWall(g.decor.wall,x+3,y+3,w-6,67)
   oval(mid+(bright?1:3),165,key==='pan' && !compact?60:43,9,'#4424265c')
   let puff=-1, pour=false, jump=0, mist=-1
   for (const e of effects) {
@@ -852,13 +862,15 @@ function station(g,key,area,f,bright,effects) {
     }
   }
 }
-// 绘制备餐盘与蓝皮账本。g 为店铺，sound 为声音开关，effects 为短动画列表。
-function shelf(g,sound,effects) {
+// 绘制台角、备餐盘与蓝皮账本。g 为店铺，f 为六帧时钟，sound 为声音开关，effects 为短动画列表。
+function shelf(g,f,sound,effects) {
   box(0,214,width,56,ink)
   box(0,216,width,54,'#804633')
-  const stride=288/Object.keys(g.stock).length
+  drawCounterDecor(g,f,label)
+  const stride=(288-decorWidth)/Object.keys(g.stock).length
+  const compact=stride<48
   for (const [i,id] of Object.keys(g.stock).entries()) {
-    let x=2+Math.round(i*stride),c='#e0a568'
+    let x=decorWidth+2+Math.round(i*stride),c='#e0a568'
     for (const e of effects) if (e.kind==='lack' && e.lack.includes(id)) {
       const step=Math.floor((g.tick-e.tick)/3)
       x+=step%2?2:-2
@@ -866,10 +878,11 @@ function shelf(g,sound,effects) {
     }
     const cx=x+Math.round(stride/2)-2
     tile(x,219,stride-4,47,c)
-    cut(x+4,223,stride-12,36,paper)
-    food(id,cx-17,227)
-    label(g.stock[id],cx+9,235,stride===48?12:15,g.stock[id]?jade:'#957c65','num')
-    label(recipes[id].short,cx,251,10)
+    const pad=compact?2:4
+    cut(x+pad,223,stride-4-2*pad,36,paper)
+    food(id,cx-(compact?15:17),227)
+    label(g.stock[id],cx+(compact?8:9),235,compact?11:15,g.stock[id]?jade:'#957c65','num')
+    label(recipes[id].short,cx,251,compact?9:10)
   }
   tile(288,217,191,51,'#325371',navy)
   for (let i=0;i<5;i++) cut(289,222+9*i,6,4,honey,1)
@@ -894,7 +907,7 @@ function business(g,f,sound,effects,lined) {
   counter(104,phase===2)
   for (const [key,area] of Object.entries(stoves(g))) station(g,key,area,f,phase===2,effects)
   if (g.cameos.trophies.includes('sticker')) trophy('sticker',4,108)
-  shelf(g,sound,effects)
+  shelf(g,f,sound,effects)
 }
 // 过场与营业画面共用像素画笔和高清文字队列。
 const art={sky,cloud,street,house,lamp,bamboo,tile,label}
