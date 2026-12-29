@@ -4,14 +4,18 @@ import {cards, choices} from './core/events.mjs'
 import {goods, preview, price, recipe, regulars, regularTicket, stations} from './core/market.mjs'
 import {groups} from './core/orders.mjs'
 import {clock, signed} from './core/format.mjs'
-import {validateFinance, walletCash} from './core/finance.mjs'
+import {validateFinance, walletCash, creditReward} from './core/finance.mjs'
+import {recordHeroSpotlight, syncHonors, validateHonors} from './core/honors.mjs'
 import {validateFestival, createFestivalGame, advanceFestival, festivalInput} from './core/festival.mjs'
 import {festivalTitles, showFestival, greet, festivalControls, updateFestival, festivalKey} from './render/festivalView.mjs'
 import {createParlor} from './render/parlorView.mjs'
-import {stories, trophies, visitors} from './core/cameos.mjs'
+import {stories, trophies, visitors, createMiniGame} from './core/cameos.mjs'
 import {introActs, sleepDuration} from './render/cutscenes.mjs'
-import {controls, height, width} from './render/layout.mjs'
-import {createRenderer, illustration} from './render/renderer.mjs'
+import {controls, height, width, catArea} from './render/layout.mjs'
+import {createRenderer, illustration, renderHonor} from './render/renderer.mjs'
+import {honorsButton, honorsPage, honorsAction} from './render/honorsView.mjs'
+import {createTutorial, advanceTutorial, skipTutorial, shouldFreezeForTutorial,
+  createJuice, onDeliverJuice, onPetJuice} from './render/tutorial.mjs'
 import {SoundEngine} from './audio/soundEngine.mjs'
 
 // 查找页面必需节点。selector 为入口页面中的选择器。
@@ -28,6 +32,8 @@ const saveKey='pixel-breakfast-shop:v0.2'
 const introKey=saveKey+':introSeen'
 const firstAccount=saveKey+':firstAccount'
 const firstFestival=saveKey+':firstFestival'
+const firstHonors=saveKey+':firstHonors'
+const guidedKey='pixel-breakfast-shop:guided'
 const saved=localStorage.getItem(saveKey)
 const game=saved===null?newShopGame():restoreGame(saved)
 if (saved===null) {
@@ -42,14 +48,29 @@ if (saved===null) {
     game.festival=JSON.parse(festival)
     validateFestival(game.festival,1)
   }
+  const honors=localStorage.getItem(firstHonors)
+  if (honors!==null) {
+    game.honors=JSON.parse(honors)
+    validateHonors(game.honors,1)
+  }
+  syncHonors(game,false)
 }
-const sound=new SoundEngine(), draw=createRenderer(scene)
+const feedback={tutorial:createTutorial(saved!==null || localStorage.getItem(guidedKey)==='true'),juice:createJuice()}
+const sound=new SoundEngine(), draw=createRenderer(scene,feedback)
 sound.setFestival(game.festival.enabled)
+sound.setTrack(game.honors.track)
+const banner=document.createElement('canvas')
+banner.className='honor-banner'
+banner.hidden=true
+shop.append(banner)
+const announcements=[]
+let bannerStart=null
 const buttons=new Map()
 const lifetime={flip:0.18, steamSplash:0.5, lack:0.35, collect:0.5, serve:0.4, leave:0.4}
 let lined=false
 let parlor=null
 let gallery=false, sequence=null
+let wall=false, spotlight=null
 let effects=[], currentView='', elapsed=0, lastTime=0, titleFrame=-1
 
 // 为浏览器新店生成无符号 32 位种子，读档与重玩沿用核心保存的种子。无参数。
@@ -65,18 +86,21 @@ function streetLinks() {
     <button name="parlor" value="bank">老街钱庄</button>${fair}</div>`
 }
 
-// 即时保存账户和新春进度，沿用已确认的晨前店面，避免写入营业中的锅位或采购草稿。无参数。
+// 即时保存账户、荣誉和新春进度，沿用已确认的晨前店面，避免写入营业中的锅位或采购草稿。无参数。
 function saveAccount() {
   if (game.day===1) {
     validateFestival(game.festival,1)
+    validateHonors(game.honors,1)
     localStorage.setItem(firstAccount,JSON.stringify(game.finance))
     localStorage.setItem(firstFestival,JSON.stringify(game.festival))
+    localStorage.setItem(firstHonors,JSON.stringify(game.honors))
     return
   }
   const morning=restoreGame(localStorage.getItem(saveKey))
   if (morning.day!==game.day) throw Error('钱庄与晨前存档日期不一致')
   morning.finance=game.finance
   morning.festival=game.festival
+  morning.honors=game.honors
   localStorage.setItem(saveKey,exportSave(morning))
 }
 
@@ -84,6 +108,7 @@ function saveAccount() {
 function leaveParlor() {
   const entry=parlor.entry
   parlor=null
+  saveAccount()
   present(performance.now())
   shop.querySelector(`[name="parlor"][value="${entry}"]`).focus({preventScroll:true})
 }
@@ -137,6 +162,8 @@ function resize() {
   const pixels=Math.ceil(scale*window.devicePixelRatio)
   scene.width=width*pixels
   scene.height=height*pixels
+  banner.width=width*pixels
+  banner.height=24*pixels
   draw(game,sound,effects,performance.now(),lined,sequence)
 }
 
@@ -165,12 +192,13 @@ function groupSummary(group) {
 // 展示当天预告、预制批次与次日设备。无参数。
 function preparation() {
   const {day,shop,eventId,choice}=game
+  const guided=day===1 && feedback.tutorial.step!=='done'
   const sale=eventId==='market' && choice!=='heart'
   let batches=''
   for (const id of game.group?game.group.prep:['B','M']) {
     const r=recipe(shop,id)
     const discounted=id==='M'?shop.milkSale:sale
-    batches+=`<button name="choose" value="${id}">${icon(id)}${r.name} × ${r.yield}
+    batches+=`<button name="choose" value="${id}" ${guided && id==='M'?'disabled':''}>${icon(id)}${r.name} × ${r.yield}
       <small>食材费 ${r.cost-Number(discounted)} 文</small></button>`
   }
   const regular=day===2 && game.pinned?'周':shop.regular
@@ -194,9 +222,10 @@ function preparation() {
     <p>${forecast}</p>${news}
     ${note}${equipment}${blue}
     <div class="row prep">${batches}</div>
-    <p>${extra}</p>
+    <p>${guided?'先备好菜包，开门后跟着箭头煮豆浆。跳过引导可自由备料。':extra}</p>
     <small>${day===1?'点工位制作，熟了点收餐，再点金边小票交付。':'已存至今晨 · 现钱 '+walletCash(game)+' 文'+(shop.milkSale?' · 首批豆浆省 1 文':'')}</small>
     <div class="row"><button class="primary" name="open">开门营业</button><button name="gallery">奇遇图鉴</button>
+      ${guided?'<button name="skipTutorial">跳过引导</button>':''}
       ${day>=2?'<button name="restart">重新开店</button>':''}</div>`
 }
 
@@ -219,7 +248,7 @@ function pausePage() {
       纸袋 ${game.shop.bag} · 内衬 ${game.shop.liner} · 好评 ${game.shop.stars}/3 · 回头客签 ${game.shop.vouchers.length} 张</small>`:''}
     <small>金边对勾可交付，红色卷角催单，缺货时餐盘会闪红。</small>
     <div class="row options"><button name="toggle" value="music"></button>
-      <button name="toggle" value="effects"></button><button name="gallery">奇遇图鉴</button>
+      <button name="toggle" value="effects"></button><button name="gallery">奇遇图鉴</button>${honorsButton(game)}
       <button class="primary" name="resume">继续营业</button></div>`
 }
 
@@ -260,8 +289,35 @@ function ledger() {
     ${details}${missNote(game.firstMiss)}
     <small>昨日结余 ${p.opening} 文　·　灶上未收 ${p.pending} 批已计费　·　以下余货收摊清空</small>
     <div class="stock">${stock}</div>
-    <div class="row"><button class="primary" name="next">${next}</button>
+    <div class="row"><button class="primary" name="next">${offerSpotlight()?'下一步 · 巷口有动静':next}</button>${honorsButton(game)}
       ${p.day>=3?'<button name="replayDay">重玩今天</button>':''}</div>`
+}
+
+// 首日护街独立于图鉴，已领过红包或已通关正式剧情时不再邀约。无参数。
+function offerSpotlight() {
+  return game.day===1 && !game.honors.heroSpotlight && !game.cameos.completed.includes('ultra_kaiju')
+}
+
+// 将首日委托和战斗操作放在同一张卡上。无参数。
+function rescue() {
+  return `<div class="ribbon">突发大事件 · 老街告急</div>
+    <h1 id="heading">大古捂着肚子冲进早点铺！</h1>
+    <div class="appeal">${icon('ultra')}<p>“老板救命！昨晚吃坏了肚子，怪兽偏偏这会儿来了。神光棒借你，替我顶 25 秒，我马上回来换班！”</p></div>
+    <p class="bounty">${icon('spark')}首日护街奖 +20 文　·　点亮「光与奇遇」</p>
+    <small>${tips.ultra_kaiju}</small>
+    <div class="row"><button name="defend" class="primary">⚡ 接过神光棒！变身打怪兽</button>
+      <button name="continueEvening">先去选设备，改天再打</button></div>`
+}
+
+// 展示独立护街收入和可去的街坊场所，关闭过大年时保留常驻入口。无参数。
+function destinations() {
+  return `<div class="ribbon">首日护街成功</div>
+    <h1 id="heading">老街生活正式开启！</h1>
+    <p class="bounty">护街红包 +20 文已到账　·　现钱 ${walletCash(game)} 文</p>
+    <p>大古：“多亏你守住了老街，明早我还来喝豆浆！”</p>
+    <div class="destinations"><button class="primary" name="continueEvening">继续添置厨具设备</button>
+      <button name="parlor" value="lobby">去老街茶室赢周伯铜钱</button>
+      ${game.festival.enabled?'<button name="festival">去新春庙会打年兽</button>':''}</div>`
 }
 
 // 展示第七夜的街坊合照与七日结算，保留继续、重玩及重开三个入口。无参数。
@@ -542,7 +598,8 @@ function plan(value) {
   game.draft=d
 }
 
-const pages={prep:preparation,pause:pausePage,ledger,story,shop:equipmentShop,review,evening,album,gallery:galleryPage}
+const pages={prep:preparation,pause:pausePage,ledger,story,shop:equipmentShop,review,evening,album,gallery:galleryPage,
+  honors:honorsPage,rescue,destinations}
 
 // 生成摆件或徽章的图文标记。entry 为剧情配置。
 function prize(entry) {
@@ -582,7 +639,7 @@ function paintIcons() {
 
 // 换页或试摆时重建弹层，试摆后恢复对应选项的键盘焦点。无参数。
 function showPage() {
-  const view=gallery?'gallery':game.paused?'pause':game.screen
+  const view=wall?'honors':gallery?'gallery':spotlight ?? (game.paused?'pause':game.screen)
   if (currentView!==view || view==='evening') {
     const focused=document.activeElement
     const keep=view==='evening' && currentView===view && article.contains(focused) && focused.matches('button')
@@ -595,7 +652,7 @@ function showPage() {
       return
     }
     if (!Object.hasOwn(pages,view)) throw Error(`第${game.day}天 ${game.tick/hz}秒 未知页面 ${view}`)
-    article.innerHTML=pages[view]()
+    article.innerHTML=pages[view](game)
     paintIcons()
     const target=keep?`button[name="${focused.name}"][value="${focused.value}"]`:'button:enabled'
     article.querySelector(target).focus({preventScroll:true})
@@ -613,25 +670,38 @@ function showPage() {
 
 // 按逻辑矩形放置原生按钮，鼠标、触屏与键盘共用同一条指令。item 为布局热区。
 function makeButton(item) {
-  const button=document.createElement('button')
+  let button
+  if (item.action==='honors') {
+    actions.insertAdjacentHTML('beforeend',honorsButton(game))
+    button=actions.lastElementChild
+  } else {
+    button=document.createElement('button')
+    actions.append(button)
+  }
   const [x,y,w,h]=item.rect
   Object.assign(button.style,{left:x/width*100+'%',top:y/height*100+'%',
     width:w/width*100+'%',height:h/height*100+'%'})
   button.name=item.action
-  if (item.action==='gallery' || item.action==='parlor') button.textContent=item.label
+  if (['gallery','parlor','skipTutorial'].includes(item.action)) button.textContent=item.label
   if (item.arg!==undefined) button.value=item.arg
-  actions.append(button)
   return button
 }
 
 // 只增删发生变化的热区，避免在按下与抬起之间替换同一张票的按钮。无参数。
 function syncButtons() {
-  actions.inert=gallery || sequence!==null || parlor!==null
+  actions.inert=wall || gallery || sequence!==null || parlor!==null
   if (actions.inert) return
   const active=new Set()
-  for (const item of controls(game,sound,lined)) {
+  const previous=feedback.tutorial.step
+  const guide=advanceTutorial(game,feedback.tutorial)
+  if (previous!=='done' && feedback.tutorial.step==='done') localStorage.setItem(guidedKey,'true')
+  for (const item of controls(game,sound,lined,guide)) {
     const key=item.action+'-'+item.arg
     active.add(key)
+    if (item.action==='honors' && buttons.has(key) && buttons.get(key).getAttribute('aria-label')!==item.label) {
+      buttons.get(key).remove()
+      buttons.delete(key)
+    }
     if (!buttons.has(key)) buttons.set(key,makeButton(item))
     const button=buttons.get(key)
     if (button.getAttribute('aria-label')!==item.label) {
@@ -655,13 +725,46 @@ function visible(event) { return game.tick-event.tick<lifetime[event.kind]*hz }
 
 // 消费一次性音效和营业动画事件。无参数。
 function playEvents() {
-  for (const event of game.events.splice(0)) {
+  let save=false
+  const now=performance.now()
+  // 连击小费也可能触发财富荣誉，新增事件随本轮一起消费。
+  for (const event of game.events) {
     // 核心进入首日备料时发出的门铃改在实际拉满卷帘门时播放。
     if (event.kind==='door' && game.screen==='prep') continue
     // 开门的 rain / cold 和翻牌、探店、合照的 eventCard / shutter / photo 都由核心发出一次。
-    sound.cue(event.kind)
+    if (event.kind==='serve' || event.kind==='leave') {
+      const amount=onDeliverJuice(feedback.juice,event,now)
+      if (amount) {
+        creditReward(game,'comboTip',amount)
+        syncHonors(game)
+        save=true
+      }
+    }
+    if (event.kind==='honorWin') {
+      announcements.push(...event.newly)
+      save=true
+    } else sound.cue(event.kind)
     if (Object.hasOwn(lifetime,event.kind)) effects.push(event)
   }
+  game.events.length=0
+  if (save) saveAccount()
+}
+
+// 按解锁顺序逐项播放横幅和编钟。now 为单调时钟毫秒数。
+function showAnnouncements(now) {
+  if (bannerStart!==null && now-bannerStart>=2800) {
+    announcements.shift()
+    bannerStart=null
+    banner.hidden=true
+  }
+  if (!announcements.length) return
+  if (bannerStart===null) {
+    bannerStart=now
+    banner.hidden=false
+    sound.cue('honorWin')
+  }
+  banner.classList.toggle('guided',running() && feedback.tutorial.step!=='done')
+  renderHonor(banner,announcements[0],now-bannerStart)
 }
 
 // 同步营业和账页的声画。now 为当前单调时钟的毫秒值。
@@ -676,11 +779,26 @@ function present(now) {
 
 // 只累计实际营业毫秒，按整帧推进，保留不足一帧的余量。now 为当前毫秒值。
 function step(now) {
+  const tut=feedback.tutorial
+  if (shouldFreezeForTutorial(game,tut)) {
+    lastTime=now
+    return false
+  }
   elapsed+=now-lastTime
   lastTime=now
   const frames=Math.floor(elapsed*hz/1000)-game.tick
   if (frames===0) return false
-  advance(game,frames)
+  if (tut.step==='done') advance(game,frames)
+  else {
+    // 低帧率下也要停在收餐或翻面的第一帧，丢弃等待点击期间的积压时间。
+    for (let i=0;i<frames;i++) {
+      advance(game,1)
+      if (shouldFreezeForTutorial(game,tut)) {
+        elapsed=game.tick*1000/hz
+        break
+      }
+    }
+  }
   return true
 }
 
@@ -809,6 +927,7 @@ function pull(value) {
   article.querySelector('.strip b').textContent=Math.floor(progress*100)+'%'
   if (progress<1) return
   act(game,'open')
+  feedback.juice=createJuice()
   sound.cue('door')
   elapsed=0
   lastTime=performance.now()
@@ -892,6 +1011,7 @@ function updateMini() {
   }
   sequence.mode='result'
   const entry=stories[m.id], won=m.status==='won'
+  if (spotlight==='rescue' && won) return finishMini(true)
   const next=gallery?'返回图鉴':game.cameos.pendingQueue.length>1?'下一段奇遇':'继续收摊'
   const message=won?`${entry.ending}<small>${gallery?'已收藏':'收到纪念品'}　${prize(entry)}</small>`:tips[m.id]
   article.innerHTML=`<div class="outcome"><h1 id="heading">${won?entry.title:'差一点就成功了'}</h1>
@@ -904,6 +1024,17 @@ function updateMini() {
 
 // 按顺序结算奇遇，暂缓时保留队首供下晚再玩。won 表示是否确认胜利结局。
 function finishMini(won) {
+  if (spotlight==='rescue') {
+    if (won) {
+      // 核心在校验胜局后一次发放护街红包，不改变正式图鉴的好感与队列。
+      recordHeroSpotlight(game)
+      saveAccount()
+    }
+    act(game,'exitCameo')
+    spotlight=won?'destinations':null
+    if (!won) act(game,'next')
+    return leaveStage()
+  }
   act(game,won?'completeCameo':'exitCameo')
   if (!gallery) {
     if (won && game.cameos.pendingQueue.length) return startCameo(game.cameos.pendingQueue[0])
@@ -967,13 +1098,32 @@ function animateStage(now) {
 function dispatch(action,arg) {
   const now=performance.now()
   if (parlor) return parlor.click(action,arg)
+  if (wall) {
+    if (action==='leaveHonors') {
+      wall=false
+      present(now)
+      shop.querySelector('[name="honors"]').focus({preventScroll:true})
+    } else {
+      honorsAction(article,game,sound,action,arg)
+      saveAccount()
+      playEvents()
+    }
+    return
+  }
+  if (action==='honors') {
+    wall=true
+    return present(now)
+  }
   if (currentView==='festival') {
     if (action==='leaveFestival') return leaveFestival()
     if (action==='greet') return greet(article,arg)
     if (action==='startFestival') return startFestival(arg)
     throw Error('未知庙会入口 '+action)
   }
-  if (action==='festival') return enterFestival()
+  if (action==='festival') {
+    if (spotlight==='destinations') return startFestival('nian_battle')
+    return enterFestival()
+  }
   if (action==='parlor') {
     currentView=article.dataset.view='parlor'
     overlay.hidden=false
@@ -992,11 +1142,34 @@ function dispatch(action,arg) {
   }
   if (action==='begin' && !game.cameos.introSeen) return intro(0)
   if (action==='open') return shutter()
+  if (action==='next' && game.screen==='ledger' && offerSpotlight()) {
+    spotlight='rescue'
+    return present(now)
+  }
+  if (action==='defend' && spotlight==='rescue') {
+    game.miniGame=createMiniGame('ultra_kaiju')
+    return playMini(false)
+  }
+  if (action==='continueEvening') {
+    spotlight=null
+    action='next'
+  }
   if (action==='next' && game.screen==='ledger' && game.cameos.pendingQueue.length)
     return startCameo(game.cameos.pendingQueue[0])
   if (action==='intro') return intro(0)
   if (action==='replayCameo') return startCameo(arg)
-  if (action==='gallery' || action==='back') gallery=action==='gallery'
+  if (action==='skipTutorial') {
+    skipTutorial(feedback.tutorial)
+    localStorage.setItem(guidedKey,'true')
+    if (game.screen==='prep') currentView=''
+  }
+  else if (action==='petCat') {
+    const {tipped}=act(game,'petCat')
+    const [x,y,w]=catArea(game)
+    onPetJuice(feedback.juice,x+w/2,y+4,tipped,now)
+    saveAccount()
+  }
+  else if (action==='gallery' || action==='back') gallery=action==='gallery'
   else if (action==='toggle') sound.toggle(arg)
   else if (action==='toggleFestival') {
     act(game,action)
@@ -1014,19 +1187,29 @@ function dispatch(action,arg) {
     localStorage.removeItem(saveKey)
     localStorage.removeItem(firstAccount)
     localStorage.removeItem(firstFestival)
+    localStorage.removeItem(firstHonors)
+    localStorage.removeItem(guidedKey)
     localStorage.removeItem(introKey)
     Object.assign(game,fresh)
+    feedback.tutorial=createTutorial()
+    feedback.juice=createJuice()
+    announcements.length=0
+    bannerStart=null
+    banner.hidden=true
     sound.setFestival(game.festival.enabled)
+    sound.setTrack(game.honors.track)
   } else if (game.screen==='evening' && action==='stall') {
     if (!Object.hasOwn(stalls,arg)) throw Error('未知早市摊位 '+arg)
     stall=arg
   } else if (game.screen==='evening' && action==='plan') plan(arg)
   else {
     act(game,action,arg)
+    if (action==='replayDay') sound.setTrack(game.honors.track)
     if (game.screen==='prep' && game.day>=2) {
       localStorage.setItem(saveKey,exportSave(game))
       localStorage.removeItem(firstAccount)
       localStorage.removeItem(firstFestival)
+      localStorage.removeItem(firstHonors)
     }
     if (action==='buy' || action==='confirm') return sleep()
   }
@@ -1106,6 +1289,7 @@ function keyDown(event) {
     return
   }
   if (!sequence) {
+    if (wall && event.key==='Escape') return dispatch('leaveHonors')
     if (gallery && event.key==='Escape') dispatch('back')
     return
   }
@@ -1197,15 +1381,19 @@ function visibility() {
   else if (document.hasFocus()) thaw()
 }
 
-// 驱动固定步长模拟与音频排程，标题只在六帧动画变化时重绘。无参数。
+// 驱动模拟、动效与音频，营业冻结时继续绘制箭头、爱心和横幅。无参数。
 function frame() {
   const now=performance.now()
   if (sequence) animateStage(now)
   else if (running() && step(now)) present(now)
-  else if (game.screen==='title' && titleFrame!==Math.floor(now*6/1000)) {
+  else if (running() && feedback.tutorial.step!=='done') draw(game,sound,effects,now,lined)
+  else if (currentView==='title' && (feedback.juice.particles.length || titleFrame!==Math.floor(now*6/1000))) {
     titleFrame=Math.floor(now*6/1000)
     draw(game,sound,effects,now)
   }
+  // 茶室的街坊可能在定时回合中结束牌局。
+  if (game.events.length) playEvents()
+  showAnnouncements(now)
   const open=running()
   const frying=game.stations.pan.phase==='heat' || (game.shop.fryer && game.stations.fryer.phase==='heat') ||
     (game.shop.skillet && game.stations.skillet.phase==='heat' && game.stations.skillet.side===0)

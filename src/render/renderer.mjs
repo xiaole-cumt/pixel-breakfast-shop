@@ -6,13 +6,15 @@ import {couplets,upsideFu,lantern,plaque,scarf,firework} from '../art/festivalSp
 import {visitors,trophies} from '../core/cameos.mjs'
 import {drawIntro,drawShutter,drawSleep,drawMiniGame} from './cutscenes.mjs'
 import {drawFestival} from './festivalRenderer.mjs'
+import {drawHonorBanner} from './honorsView.mjs'
+import {drawTutorialOverlay,drawJuice,nextGoalHint} from './tutorial.mjs'
 import {guests,recipes} from '../core/config.mjs'
 import {missing,hz,canClose,regularHint} from '../core/engine.mjs'
 import {recipe,regularTicket} from '../core/market.mjs'
 import {tableBlocked,tooLateToPack} from '../core/orders.mjs'
 import {clock} from '../core/format.mjs'
 import {width,height,stoves,ticket,customerName,tableSign,tableSignB,blueSign,riderSign,riderMain,riderSide,
-  shutter,titleSound,festivalSwitch,festivalGate,bookSound,close,pause} from './layout.mjs'
+  shutter,titleSound,festivalSwitch,festivalGate,bookSound,close,pause,catArea} from './layout.mjs'
 
 const cream='#fff6dc', honey='#ffc268', jade='#245351', rust='#98392b'
 const labels=[]
@@ -320,7 +322,8 @@ function cover(g,f,sound) {
   for (const [x,y] of [[27,148],[69,149],[48,159]]) food('B',x,y,3)
   for (let i=0;i<3;i++) steam(48+i*24,147+(i===1?7:0),f+i,true,1)
   oval(407,211,52,9,'#3d1f2666')
-  cat(377,151,f)
+  const [catX,catY]=catArea(g)
+  cat(catX,catY,f)
   oval(395,243,67,13,'#44233391')
   oval(394,237,63,14,ink)
   oval(394,234,63,14,'#85a4ab')
@@ -618,15 +621,10 @@ function storefront(g,f,phase,effects,lined) {
   }
   if (hint) {
     const {at,dishes}=regularTicket(g.shop,hint)
-    tile(200,1,80,26,'#dad5c6',f%2?gold:wood)
-    for (const [i,id] of dishes.entries()) food(id,203+i*17,5)
-    label(guests[hint].name+'旧票',257,8,9)
-    label(Math.ceil(at-g.tick/hz)+'秒到',257,18,9,rust)
-  } else {
-    const compact=festive && g.festival.plaque
-    tile(200,0,80,compact?16:22,'#7a2e28')
-    label('晨光早点铺',240,compact?7:10,11,paper,'sign')
-    for (const x of [207,273]) glint(x,compact?7:9,gold,2)
+    tile(124,1,80,26,'#dad5c6',f%2?gold:wood)
+    for (const [i,id] of dishes.entries()) food(id,127+i*17,5)
+    label(guests[hint].name+'旧票',181,8,9)
+    label(Math.ceil(at-g.tick/hz)+'秒到',181,18,9,rust)
   }
   box(0,60,480,45,wood)
   box(0,61,480,3,'#cf8350')
@@ -685,6 +683,10 @@ function storefront(g,f,phase,effects,lined) {
       food('M',25,38)
     }
   }
+  const [x,y,w]=catArea(g)
+  box(x+1,y+26,w-2,3,wood)
+  box(x+2,y+26,w-4,1,honey)
+  calico(x+w/2-12,y+6)
 }
 // 画三层蒸笼与揭笼白汽。x 是中心，s 是工序，f 是帧号，bright 表示强光，puff 为揭盖后的帧数。
 function basket(x,s,f,bright,puff) {
@@ -895,8 +897,40 @@ function business(g,f,sound,effects,lined) {
 }
 // 过场与营业画面共用像素画笔和高清文字队列。
 const art={sky,cloud,street,house,lamp,bamboo,tile,label}
-// 创建双分辨率渲染器。canvas 是页面显示画布。
-export function createRenderer(canvas) {
+
+// 在独立的透明顶层绘制横幅，弹窗打开时也能看见。canvas 为顶层画布，id 为荣誉编号，ms 为展示毫秒数。
+export function renderHonor(canvas,id,ms) {
+  const ctx=canvas.getContext('2d')
+  const scale=canvas.width/width
+  ctx.setTransform(scale,0,0,scale,0,0)
+  ctx.clearRect(0,0,width,24)
+  use(ctx)
+  labels.length=0
+  drawHonorBanner(art,id,ms)
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  for (const {str,x,y,size,c} of labels) {
+    ctx.font='bold '+size+'px "Microsoft YaHei","PingFang SC",sans-serif'
+    ctx.fillStyle=c
+    ctx.fillText(str,x,y)
+  }
+}
+
+// 后续营业日给旧票、骑手报价及窗台摆件留出位置。ctx 为最终画笔，g 为店铺，feedback 为引导和动效，time 为毫秒时钟。
+function compactGoal(ctx,g,feedback,time) {
+  const [x,w]=regularHint(g)?[206,148]:[126,228]
+  ctx.save()
+  ctx.scale(ctx.canvas.width/width,ctx.canvas.height/height)
+  ctx.fillStyle='rgba(75,37,23,0.92)'
+  ctx.fillRect(x,0,w,18)
+  ctx.font='bold 10px "Microsoft YaHei","PingFang SC",sans-serif'
+  ctx.fillStyle=paper
+  ctx.fillText(nextGoalHint(g,feedback.tutorial,feedback.juice.combo,time),x+w/2,9,w-6)
+  ctx.restore()
+}
+
+// 创建双分辨率渲染器。canvas 是页面显示画布，feedback 为引导与动效状态。
+export function createRenderer(canvas,feedback) {
   const world=document.createElement('canvas')
   world.width=width
   world.height=height
@@ -932,6 +966,11 @@ export function createRenderer(canvas) {
       out.font='bold '+Math.round(size*scale)+'px '+fonts[face]
       out.fillStyle=c
       out.fillText(str,Math.round(x*scale),Math.round(y*scale))
+    }
+    if (!scene && !g.paused && (g.screen==='open' || g.screen==='title')) {
+      if (g.day===1) drawTutorialOverlay(out,g,feedback.tutorial,feedback.juice.combo,time)
+      else compactGoal(out,g,feedback,time)
+      drawJuice(out,feedback.juice,time)
     }
   }
 }
