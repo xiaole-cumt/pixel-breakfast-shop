@@ -11,7 +11,7 @@ import {missing,hz,canClose,regularHint} from '../core/engine.mjs'
 import {recipe,regularTicket} from '../core/market.mjs'
 import {tableBlocked,tooLateToPack} from '../core/orders.mjs'
 import {clock} from '../core/format.mjs'
-import {width,height,stoves,ticket,tableSign,tableSignB,blueSign,riderSign,riderMain,riderSide,
+import {width,height,stoves,ticket,customerName,tableSign,tableSignB,blueSign,riderSign,riderMain,riderSide,
   shutter,titleSound,festivalSwitch,festivalGate,bookSound,close,pause} from './layout.mjs'
 
 const cream='#fff6dc', honey='#ffc268', jade='#245351', rust='#98392b'
@@ -488,16 +488,20 @@ function customer(g,order,f,pose='idle',dx=0) {
   }
 }
 
-// 在空票位并排画成交立绘和两行对白。g 为店铺，order 为已交付的奇遇单，f 为动画帧。
+// 在空票位并排画成交立绘和对白，每行最多九字。g 为店铺，order 为已交付的奇遇单，f 为动画帧。
 function cameoReply(g,order,f) {
   const [x,y]=ticket(order.slot), text=order.cameoLine
-  const mid=Math.ceil(text.length/2)
-  const split=text[mid]==='，'?mid+1:mid
+  const rows=text.length>18?3:2
   cut(x-2,y+5,82,30,ink,4)
   cut(x-1,y+6,80,28,cream,3)
   for (let i=0;i<4;i++) box(x+78+i,y+16+i,1,7-2*i,cream)
-  label(text.slice(0,split),x+39,y+15,8)
-  label(text.slice(split),x+39,y+25,8)
+  let start=0
+  for (let i=0;i<rows;i++) {
+    let end=start+Math.ceil((text.length-start)/(rows-i))
+    if (text[end]==='，') end++
+    label(text.slice(start,end),x+39,y+20+(i-(rows-1)/2)*9,8)
+    start=end
+  }
   cameo(order.cameo,x+95,y+9,f,1,true)
   if (g.festival?.enabled) scarf(x+95,y+23+Math.floor(f/3)%2,1)
 }
@@ -511,8 +515,8 @@ function orderSlip(g,order,f) {
   cut(x,y,w,h,ink)
   cut(x+1,y+1,w-2,h-2,ready?gold:'#c89868')
   cut(x+3,y+3,w-6,h-6,ready?'#fff7c9':cream)
-  const name=order.cameo?visitors[order.cameo].name.slice(-2):guests[order.guest].name
-  label(name,x+17,y+11,10)
+  const name=customerName(order)
+  label(name,x+17,y+11,name.length>2?8:10)
   label(ready?'交付':'备餐',x+17,y+23,8,ready?'#136f4b':'#916246')
   // 赠品追加在原单后，探店免单则对应原有的那杯豆浆。
   const triple=order.dishes.length===3

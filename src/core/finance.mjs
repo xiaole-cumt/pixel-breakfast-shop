@@ -113,7 +113,7 @@ export function openTable(g,level,seed,count) {
     {name:'周伯',line:'这手牌，配碗热豆浆！'},{name:'许姨',line:'慢点儿，我算算。'},
     {name:'阿岚',line:'趁热出手！'},{name:'小唐',line:'看准了再下筷！'}
   ]
-  const lines={shin:'这牌型值得画一张！',dora:'好牌寄到啦！',ultra:'点盏灯，瞧仔细！'}
+  const lines={shin:'动感光波，看我出牌！',dora:'借我四次元口袋摸张好牌！',ultra:'相信光的力量，这把一定赢！'}
   for (const [id,visitor] of Object.entries(visitors))
     if (g.cameos.affection[id]>0) pool.push({name:visitor.name,line:lines[id]})
   shuffle(pool,seed)

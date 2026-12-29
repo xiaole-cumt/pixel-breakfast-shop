@@ -824,14 +824,14 @@ function sleep() {
 }
 
 const tips={
-  ultra_kaiju:'点击或按空格变身，光圈变金时格挡至少两次，再连按蓄力、释放光线。',
+  ultra_kaiju:'点击或按空格举起神光棒变身，光圈变金时格挡至少两次，再连按蓄力、释放哉佩利敖光线。',
   dora_delivery:'按住鼠标或空格上升，松开下降。避开乌云，穿过热气泡加速。',
   dora_cloud:'点亮灯的舱口，或用 1、2、3 送菜包、豆浆、鸡蛋饼。送齐六份就好！',
   shin_action:'移动鼠标、点选跑道或按左右键接满八份。躲开青椒，满能量按空格放光波。'
 }
 const battleButtons={
-  ready:['transform','举起变身器'],block:['block','铁锅格挡'],
-  charge:['charge','连按蓄力'],beam:['beam','释放十字光线']
+  ready:['transform','举起神光棒'],block:['block','铁锅格挡'],
+  charge:['charge','连按蓄力'],beam:['beam','哉佩利敖光线！']
 }
 const dishes=['B','M','E']
 
