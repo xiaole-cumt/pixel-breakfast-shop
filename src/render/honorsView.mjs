@@ -4,7 +4,14 @@ import {honors,honorProgress} from '../core/honors.mjs'
 import {gold,ink,wood} from '../art/palette.mjs'
 import {glint} from '../art/pixels.mjs'
 import {width} from './layout.mjs'
+import {fortunePage,cardPage,almanacPage,drawShareCard,drawPortraits,downloadCard,copyShare} from './socialView.mjs'
 
+const tabs={
+  honors:['🏆 荣誉与音乐盒',honorWall],
+  fortune:['🎋 每日求签',fortunePage],
+  card:['📤 晒战绩名片',cardPage],
+  almanac:['📖 街坊人物志',almanacPage]
+}
 const tracks={auto:'自动',morning:'晨光微风',festival:'喜庆贺岁',teahouse:'茶室悠闲',night:'老街夜话'}
 // 徽章中心的七格点阵依次画出纸袋、纸船、长凳、铺面、钱币等达成条件。
 const badges={
@@ -22,11 +29,18 @@ const badges={
   cat_friend:['抚摸三花猫','M0 1l2 2h3l2-2v5H6v1H1V6H0zM1 4v1h1V4zM5 4v1h1V4z']
 }
 
-// 生成入口及待领数量角标。g 为店铺。
+// 组合入口的读屏提示，任一待办变化时标题页同步刷新角标。g 为店铺。
+export function honorsLabel(g) {
+  const count=g.honors.unlocked.length-g.honors.claimed.length
+  return '老街手账'+(count?'，'+count+' 项荣誉待领':'')+(g.social.fortuneDay!==g.day?'，今日可求签':'')
+}
+
+// 入口只占一个角标，优先显示待领数，没有待领时用红点提醒求签。g 为店铺。
 export function honorsButton(g) {
   const count=g.honors.unlocked.length-g.honors.claimed.length
-  const badge=count?`<b class="honor-count" aria-label="${count} 项待领">${count}</b>`:''
-  return `<button name="honors">🏆 荣誉墙${badge}</button>`
+  const badge=count?`<b class="honor-count" aria-hidden="true">${count}</b>`:
+    g.social.fortuneDay!==g.day?'<b class="book-dot" aria-hidden="true"></b>':''
+  return `<button name="honors" aria-label="${honorsLabel(g)}">📒 老街手账${badge}</button>`
 }
 
 // 画带双色绶带的像素徽章。path 为中心图案路径，lit 表示荣誉已点亮。
@@ -40,7 +54,7 @@ function medal(path,lit) {
 }
 
 // 生成两栏荣誉和点播控件，沿用主页面的按钮事件委托。g 为店铺。
-export function honorsPage(g) {
+function honorWall(g) {
   const {unlocked,claimed,track}=g.honors, progress=honorProgress(g)
   let music='',wall=''
   for (const [mode,title] of Object.entries(tracks))
@@ -56,15 +70,57 @@ export function honorsPage(g) {
       <button name="claimHonor" value="${id}" aria-label="${name}，${action}"${state==='ready'?'':' disabled'}>${action}</button>
     </section>`
   }
-  return `<header><h1 id="heading">🏆 荣誉墙</h1><span>已点亮 ${unlocked.length}/${Object.keys(honors).length}</span>
-    <b role="status">现钱 ${walletCash(g)} 文</b><button name="leaveHonors">返回原页</button></header>
-    <div class="jukebox"><b>🎵 随身音乐盒</b><nav aria-label="随身音乐盒">${music}</nav></div>
+  return `<div class="jukebox"><b>🎵 随身音乐盒</b><nav aria-label="随身音乐盒">${music}</nav></div>
     <div class="honor-grid">${wall}</div>`
 }
 
-// 处理墙内按钮并刷新余额和焦点。article 为弹窗，g 为店铺，sound 为音频控制器，action、arg 为按钮名和值。
+// 生成手账页眉、分页按钮和当前页。g 为店铺，tab 为当前页编号。
+export function honorsPage(g,tab='honors') {
+  if (!Object.hasOwn(tabs,tab)) throw Error('未知手账页 '+tab)
+  const {unlocked,claimed}=g.honors
+  let buttons=''
+  for (const [id,[title]] of Object.entries(tabs)) {
+    const pending=(id==='honors' && unlocked.length>claimed.length) || (id==='fortune' && g.social.fortuneDay!==g.day)
+    const dot=pending?'<b class="book-dot" aria-label="有待办"></b>':''
+    buttons+=`<button name="switchTab" value="${id}" aria-pressed="${tab===id}">${title}${dot}</button>`
+  }
+  const [title,page]=tabs[tab]
+  return `<header><h1 id="heading">📒 老街手账</h1><span>荣誉 ${unlocked.length}/${Object.keys(honors).length}</span>
+    <b role="status">现钱 ${walletCash(g)} 文</b><button name="leaveHonors">返回原页</button></header>
+    <nav class="book-tabs" aria-label="手账分页">${buttons}</nav>
+    <section class="book-page" aria-label="${title}">${page(g)}</section>`
+}
+
+// 切页后绘制新挂载的画布，焦点回到选中的页签。article 为手账弹窗，g 为店铺，tab 为目标页编号。
+function switchTab(article,g,tab) {
+  article.innerHTML=honorsPage(g,tab)
+  if (tab==='card') drawShareCard(article.querySelector('.share-card'),g)
+  if (tab==='almanac') drawPortraits(article)
+  article.querySelector('[name="switchTab"][aria-pressed="true"]').focus({preventScroll:true})
+}
+
+// 处理手账操作，返回是否需要存档。article 为弹窗，g 为店铺，sound 为音频控制器，action、arg 为按钮名和值。
 export function honorsAction(article,g,sound,action,arg) {
-  if (action!=='setTrack' && action!=='claimHonor') throw Error('未知荣誉墙操作 '+action)
+  if (action==='switchTab') {
+    switchTab(article,g,arg)
+    return false
+  }
+  if (action==='downloadCard') {
+    downloadCard(article)
+    return false
+  }
+  if (action==='copyShare') {
+    void copyShare(article,g)
+    return false
+  }
+  if (action==='drawFortune') {
+    act(g,action)
+    article.innerHTML=honorsPage(g,'fortune')
+    article.querySelector('.bamboo').classList.add('shaking')
+    article.querySelector('.fortune-slip').focus()
+    return true
+  }
+  if (action!=='setTrack' && action!=='claimHonor') throw Error('未知手账操作 '+action)
   act(g,action,arg)
   if (action==='setTrack') sound.setTrack(arg)
   else sound.cue('honorWin')
@@ -72,6 +128,7 @@ export function honorsAction(article,g,sound,action,arg) {
   const target=action==='setTrack'?'[name="setTrack"][aria-pressed="true"]':
     g.honors.unlocked.length>g.honors.claimed.length?'[name="claimHonor"]:enabled':'[name="leaveHonors"]'
   article.querySelector(target).focus()
+  return true
 }
 
 // 绘制单项解锁横幅。art 为渲染器画具，id 为荣誉编号，ms 为该条展示毫秒数。

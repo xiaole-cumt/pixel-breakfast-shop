@@ -535,27 +535,38 @@ button[name="honors"] { position:relative }
   background:#c52422; color:#fff; border:.24cqw solid #ffe5a6; border-radius:2cqw;
   font:900 1.85cqw/2.7cqw Consolas,monospace; box-shadow:0 .28cqw #582827;
 }
+.book-dot {
+  position:absolute; top:-.55cqw; right:-.4cqw; width:1.8cqw; aspect-ratio:1;
+  border-radius:50%; background:#d12923; border:.24cqw solid #fff3c9; box-shadow:0 .2cqw #782722;
+}
 .options { gap:.85cqw }
 .options button { min-width:0; padding-inline:1cqw; flex:1 }
 
-/* 两列六排同时可见，锁定、待领和已领分别用灰、金、青三色。 */
+/* 手账固定页眉和四个页签，人物志等长页可独立滚动。 */
 article[data-view="honors"] {
-  width:94cqw; padding:1.8cqw 2.7cqw 2.2cqw; line-height:1.22;
+  display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:.85cqw;
+  width:94cqw; height:54.5cqw; padding:1.4cqw 2.7cqw 1.8cqw; line-height:1.22;
   background:#fff1d2; font-variant-numeric:tabular-nums;
 }
-article[data-view="honors"] header button,.jukebox button,.honor-grid button {
-  min-height:4.4cqw; min-width:0; padding:.25cqw .7cqw; font-size:1.73cqw;
+article[data-view="honors"] header button,.jukebox button,.honor-grid button,.book-tabs button {
+  min-height:4cqw; min-width:0; padding:.25cqw .7cqw; font-size:1.73cqw;
 }
 article[data-view="honors"] header button { min-width:12cqw }
+.book-tabs button { min-height:4.6cqw; font-size:1.95cqw }
+.book-tabs .book-dot { right:.55cqw; top:.5cqw; width:1.25cqw }
+.book-page { min-width:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin }
+.book-page :focus-visible { outline:.35cqw solid #2a9d99; outline-offset:-.35cqw }
+
+/* 两列六排同时可见，锁定、待领和已领分别用灰、金、青三色。 */
 .jukebox {
   display:grid; grid-template-columns:auto 1fr; align-items:center; gap:1.3cqw;
-  background:#704131; margin:1cqw 0; padding:.65cqw 1cqw .9cqw; color:#ffe294;
+  background:#704131; margin-bottom:.6cqw; padding:.45cqw 1cqw .7cqw; color:#ffe294;
 }
-.jukebox button { color:#562e28 }
-.honor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.56cqw 1cqw }
+.jukebox button[aria-pressed=false] { color:#562e28 }
+.honor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45cqw 1cqw }
 .honor-grid section {
   display:grid; grid-template-columns:4.4cqw 1fr 11cqw; align-items:center; gap:.8cqw;
-  height:5.75cqw; padding:0 .7cqw; text-align:left; background:#f3e2c6; color:#6a5043;
+  height:5.15cqw; padding:0 .7cqw; text-align:left; background:#f3e2c6; color:#6a5043;
   border:.2cqw solid #ceae8a; box-shadow:inset 0 .21cqw #fff9e4;
 }
 .honor-grid svg { width:4.1cqw; height:4.6cqw }
@@ -564,6 +575,55 @@ article[data-view="honors"] header button { min-width:12cqw }
 .honor-grid button:enabled { background:#ffc04f; color:#632b21 }
 .honor-grid [data-state="claimed"] { background:#dce8cf; border-color:#7f9f79; color:#245351 }
 .honor-grid [data-state="claimed"] button { background:transparent; border-color:transparent; color:#245351 }
+
+/* 红竹签筒与签纸，只有刚摇出签时才配合四声竹响晃动。 */
+.fortune-page,.share-page {
+  display:grid; grid-template-columns:2fr 3fr; gap:2cqw; align-items:center; min-height:100%;
+  padding:1.4cqw 3cqw; background:#f4ddb1; border:.25cqw solid #ba8051;
+}
+.bamboo { width:21cqw; transform-origin:50% 90% }
+@media (prefers-reduced-motion:no-preference) {
+  .bamboo.shaking { animation:bamboo-shake .21s ease-in-out 2 }
+}
+@keyframes bamboo-shake {
+  25% { transform:rotate(-12deg) }
+  75% { transform:rotate(12deg) }
+}
+.fortune-slip {
+  background:#fff8dc; padding:2.4cqw 1cqw; border:.6cqw double #b95130;
+  box-shadow:.6cqw .6cqw #d2a265; line-height:1.55;
+}
+.fortune-slip h2 { color:#993724; font-size:1.55em; margin:0 }
+.fortune-slip p { font:700 1.18em/1.7 "STZhongsong","SimSun",serif; margin:.7em 0 }
+.fortune-slip strong { display:block; color:#246051; margin-bottom:1em }
+
+/* 预览只改显示宽度，下载保留画布的 480×270 个像素。 */
+.share-page { grid-template-columns:minmax(0,3fr) minmax(0,1fr); padding:1.3cqw }
+.share-card { display:block; width:100%; height:auto; margin:0; box-shadow:0 .5cqw #9e623a }
+.share-tools { display:grid; gap:1.5cqw; align-items:center }
+.share-tools button,.share-tools button.primary { min-width:0; padding-inline:.4cqw; font-size:1.05em }
+.share-status { line-height:1.5; min-height:3em }
+
+/* 头像和姓名共用原生展开区域，语录跟随卡片排版，避免挡住下一位街坊。 */
+.almanac { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1cqw; text-align:left }
+.almanac section {
+  padding:1.15cqw; background:#fffae6; border:.25cqw solid #c58e5e; line-height:1.5;
+}
+.almanac summary {
+  display:grid; grid-template-columns:auto 1fr auto; gap:1cqw; align-items:center;
+  cursor:pointer; list-style:none; touch-action:manipulation;
+}
+.almanac summary::-webkit-details-marker { display:none }
+.almanac summary:hover strong,.almanac details[open] strong { color:#246051 }
+.almanac canvas,.street-seal {
+  width:max(44px,6.2cqw); aspect-ratio:1; margin:0; background:#ffe6aa; border:.25cqw solid #d39250;
+}
+.street-seal { display:grid; place-items:center; color:#9e3325; font:900 1.75em "SimSun",serif }
+.almanac em { background:#276259; font-size:.86em }
+.almanac details[open] em { background:#a73325 }
+.almanac blockquote { background:#ffedb9; padding:.5em; color:#863425; margin:.4em 0; font-size:.92em }
+.almanac section > small { margin-top:.45em; color:#246051 }
+.almanac p { font-size:.9em; margin:.25em 0 0; font-weight:500 }
 
 /* 首日晚间的红金急报和护街回礼。 */
 article[data-view="rescue"],article[data-view="destinations"] { width:78cqw; padding:3.2cqw 4cqw }
@@ -649,6 +709,16 @@ article[data-view="evening"] footer:has([name="festival"]) > div:first-child { m
   .visitor,.chapter { padding-block:5px }
   #overlay :is(.visitor strong,.visitor span,.chapter b,.fair-stalls b,.choices b) { font-size:max(13px,2cqw) }
   .visitor > div:first-child { grid-template-columns:max(42px,9cqw) 1fr }
+  #overlay article[data-view="honors"] { height:min(96dvh,max(540px,54.5cqw)); gap:7px }
+  #overlay article .book-tabs { grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; gap:5px }
+  #overlay .book-tabs button { padding:3px 6px }
+  #overlay .book-dot { width:max(9px,1.4cqw); border-width:1px; top:-3px; right:-2px }
+  .fortune-page,.share-page,.almanac { gap:10px }
+  .fortune-slip,.almanac section { padding:10px }
+  .fortune-slip { border-width:4px }
+  .share-tools { gap:10px }
+  .almanac summary { gap:8px }
+  .almanac em { padding:3px 6px }
   .honor-grid section { grid-template-columns:max(24px,4.4cqw) 1fr max(60px,11cqw); height:auto; padding-block:4px }
   .honor-grid svg { width:100%; height:auto }
   .fair-stalls button,.wellwishers button,.game-choice button,.levels button { height:auto; padding-block:6px }
@@ -680,7 +750,16 @@ article[data-view="evening"] footer:has([name="festival"]) > div:first-child { m
 
 /* 竖屏把长菜单与手牌分行，避免缩小文字或挤掉最右侧操作。 */
 @media (max-width:560px) {
-  .collection,.choices,.honor-grid,.fair-stalls,.parts,.jukebox { grid-template-columns:minmax(0,1fr) }
+  .collection,.choices,.honor-grid,.fair-stalls,.parts,.jukebox,.almanac,.fortune-page,.share-page {
+    grid-template-columns:minmax(0,1fr);
+  }
+  #overlay article .book-tabs { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #overlay article[data-view="honors"] header span { display:none }
+  .fortune-page,.share-page { padding:10px; align-content:center }
+  .bamboo { width:min(30cqw,110px) }
+  .share-tools { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .share-tools strong,.share-status { grid-column:1/-1 }
+  .share-status { min-height:1.5em }
   .parts,.front { grid-auto-rows:auto }
   .wellwishers { grid-template-columns:repeat(4,minmax(0,1fr)) }
   .levels { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
@@ -692,4 +771,11 @@ article[data-view="evening"] footer:has([name="festival"]) > div:first-child { m
   #overlay article[data-view="evening"] footer > * { flex-basis:100% }
   #overlay .street-links { width:100% }
   #overlay .street-links button { flex:1 1 45% }
+}
+
+/* 横握时让页眉和正文一起滚动，留出完整的看图区域。 */
+@media (max-height:420px) and (pointer:coarse), (max-height:420px) and (max-width:760px) {
+  #overlay article[data-view="honors"] { display:block; height:auto }
+  #overlay article .book-tabs { margin:8px 0 }
+  .book-page { overflow:visible }
 }
