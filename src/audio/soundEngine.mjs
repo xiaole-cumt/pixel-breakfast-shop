@@ -283,6 +283,10 @@ export class SoundEngine {
         for (const f of [438,661,927,1435,2083])
           this.tone(out,[f*1.035,f,f],t,1.15,0.16,'sine',0.002)
         return
+      case 'recipeUnlock':
+        // 揭盖时先冒一股蒸气，随后依次响起 C6、E6、G6、C7。
+        this.noise(out,t,4200,0.18,0.24,0.65)
+        return run([84,88,91,96].map(hz),0.075,0.62,0.2,0.065)
       case 'decorPlace':
         // 木槌触木后迅速降音，随后风铃依次响起 E6、G6、B6。
         this.noise(out,t,760,0.035,0.16,1.2)

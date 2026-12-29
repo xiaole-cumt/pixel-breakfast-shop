@@ -1,5 +1,6 @@
 import {emit,hz} from './orders.mjs'
 import {creditReward} from './finance.mjs'
+import {collectNightSecret} from './recipesLab.mjs'
 
 export const nightRecipes={
   K:{name:'炭火烤肉串',station:'grill',times:[3,2],cost:3,price:8},
@@ -155,7 +156,13 @@ export function nightAction(m,action,arg) {
 export function settleNightMarket(g,m) {
   if (m.kind!=='nightMarket' || m.phase!=='done' || m.settled) throw Error('夜市未收摊或已结算')
   const amount=Math.max(0,m.net)
-  if (amount>0) creditReward(g,'nightMarket',amount)
+  if (amount>0) {
+    // 盈利与口碑赏分两笔入账，两笔都通过校验后再提交，避免失败重试时重复记入盈利。
+    const pending={...g,finance:{...g.finance}}
+    creditReward(pending,'nightMarket',amount)
+    collectNightSecret(pending)
+    Object.assign(g.finance,pending.finance)
+  }
   m.settled=true
   m.amount=amount
   return amount

@@ -542,7 +542,7 @@ button[name="honors"] { position:relative }
 .options { gap:.85cqw }
 .options button { min-width:0; padding-inline:1cqw; flex:1 }
 
-/* 手账固定页眉和四个页签，人物志等长页可独立滚动。 */
+/* 手账固定页眉和五个页签，人物志等长页可独立滚动。 */
 article[data-view="honors"] {
   display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:.85cqw;
   width:94cqw; height:54.5cqw; padding:1.4cqw 2.7cqw 1.8cqw; line-height:1.22;
@@ -552,7 +552,8 @@ article[data-view="honors"] header button,.jukebox button,.honor-grid button,.bo
   min-height:4cqw; min-width:0; padding:.25cqw .7cqw; font-size:1.73cqw;
 }
 article[data-view="honors"] header button { min-width:12cqw }
-.book-tabs button { min-height:4.6cqw; font-size:1.95cqw }
+.book-tabs { grid-template-columns:1.15fr .91fr repeat(3,1fr) }
+.book-tabs button { min-height:4.6cqw; font-size:1.8cqw; padding-inline:.35cqw }
 .book-tabs .book-dot { right:.55cqw; top:.5cqw; width:1.25cqw }
 .book-page { min-width:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin }
 .book-page :focus-visible { outline:.35cqw solid #2a9d99; outline-offset:-.35cqw }
@@ -575,6 +576,32 @@ article[data-view="honors"] header button { min-width:12cqw }
 .honor-grid button:enabled { background:#ffc04f; color:#632b21 }
 .honor-grid [data-state="claimed"] { background:#dce8cf; border-color:#7f9f79; color:#245351 }
 .honor-grid [data-state="claimed"] button { background:transparent; border-color:transparent; color:#245351 }
+
+/* 点歌单置顶，秘方按两列三行排版，品鉴评语独占一行。 */
+.song-card,.recipe-card { text-align:left; padding:.6cqw 1cqw }
+.song-card {
+  display:flex; align-items:center; justify-content:space-between; gap:1cqw;
+  background:#245351; color:#fff1d2; border:.28cqw solid #512d29; margin-bottom:.8cqw;
+}
+.song-card b { color:#ffda79 }
+.song-card p,.recipe-card p { margin:.22cqw 0 0; font-size:1.55cqw; font-weight:500 }
+.song-card button,.recipe-card button {
+  min-width:0; min-height:3.6cqw; padding:.25cqw .8cqw; white-space:nowrap; font-size:1.6cqw;
+}
+.song-card button { flex:none; min-height:4.5cqw; font-size:1.85cqw }
+.song-card button:enabled { background:#ffc14c; color:#632b21 }
+.recipe-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7cqw 1cqw }
+.recipe-card {
+  display:grid; grid-template-columns:1fr auto; align-items:center; gap:.2cqw .5cqw;
+  border:.2cqw solid #ce9961; background:#ffebbd; box-shadow:inset 0 .24cqw #fff9e4;
+}
+.recipe-card b { font-size:1.85cqw; color:#803526 }
+.recipe-card em,.recipe-card span { font-size:.8em }
+.recipe-card small,.recipe-card p { grid-column:1/-1; font-size:1.5cqw }
+.recipe-card small,.recipe-card span { color:#245351 }
+.recipe-card:has([aria-checked=true]) { background:#e3efcf; border-color:#7f9f79 }
+.recipe-card button[aria-checked=true] { background:#246351; color:#fff3d5; box-shadow:0 .28cqw #44282a }
+.recipe-card button[aria-checked=true]:hover { background:#307566 }
 
 /* 红竹签筒与签纸，只有刚摇出签时才配合四声竹响晃动。 */
 .fortune-page,.share-page {
@@ -665,12 +692,9 @@ article[data-view="evening"] footer:has([name="festival"]) > div:first-child { m
   color:#fff0ac; background:#a62528; border:.35cqw solid #58202a; white-space:nowrap;
   box-shadow:inset 0 0 0 .25cqw #ffca56,inset 0 -.66cqw #701829; letter-spacing:0;
 }
-#actions button[name="rush"] { font-size:2.26cqw }
 #actions button[name="rush"]:hover,.street-links button[name="rush"]:hover { background:#c33b24 }
 #actions button[name="gallery"]::before,#actions button[name="gallery"]::after { content:none }
-#actions button:is([name="parlor"],[name="honors"],[name="gallery"]) {
-  white-space:nowrap; letter-spacing:0; font-size:2.1cqw;
-}
+#actions button[name="parlor"]::before { margin-right:.35cqw; font-size:1.35cqw }
 .street-heading:has([name="rush"]) h1 { font-size:2.75cqw }
 .street-heading:has([name="rush"]) h1::before,.street-heading:has([name="rush"]) h1::after { content:none }
 .street-heading:has([name="rush"]) button {
@@ -716,8 +740,12 @@ article[data-view="rush"] [role="status"] { margin-top:1cqw }
 
 /* 装潢铺入口与手账并排，收摊后仍留足重玩和翻页空间。 */
 #actions button[name="decor"] {
-  color:#fff1bc; font-size:2.35cqw; background:#22645d; border:.38cqw solid #472532;
+  color:#fff1bc; background:#22645d; border:.38cqw solid #472532;
   box-shadow:inset 0 0 0 .28cqw #e5b661,inset 0 -.75cqw #173e45;
+}
+/* 保留六块招牌的点击热区，收窄左右边框，为图标和店名留足一行。 */
+#actions button:is([name="parlor"],[name="gallery"],[name="decor"],[name="honors"],[name="rush"]) {
+  white-space:nowrap; letter-spacing:0; font-size:2.05cqw; line-height:1.2; border-inline-width:.25cqw;
 }
 #actions button[name="decor"]:hover { background:#317b69 }
 article button[name="decor"] { background:#cfe3c8; color:#204c44 }
@@ -838,9 +866,16 @@ article[data-view="decor"] .decor-board button[aria-pressed=true] {
   #overlay :is(.visitor strong,.visitor span,.chapter b,.fair-stalls b,.choices b) { font-size:max(13px,2cqw) }
   .visitor > div:first-child { grid-template-columns:max(42px,9cqw) 1fr }
   #overlay article[data-view="honors"] { height:min(96dvh,max(540px,54.5cqw)); gap:7px }
-  #overlay article .book-tabs { grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; gap:5px }
-  #overlay .book-tabs button { padding:3px 6px }
+  #overlay article .book-tabs { grid-template-columns:1.15fr .91fr repeat(3,1fr); margin:0; gap:5px }
+  #overlay .book-tabs button { padding:3px }
   #overlay .book-dot { width:max(9px,1.4cqw); border-width:1px; top:-3px; right:-2px }
+  .song-card,.recipe-card { padding:8px; gap:5px }
+  .song-card { margin-bottom:8px }
+  .song-card button { padding-inline:10px }
+  .song-card p,.recipe-card p { font-size:max(13px,1.55cqw); margin:0 }
+  .recipe-grid { gap:8px }
+  .recipe-card b { font-size:max(14px,1.85cqw) }
+  .recipe-card button { padding-inline:8px }
   .fortune-page,.share-page,.almanac { gap:10px }
   .fortune-slip,.almanac section { padding:10px }
   .fortune-slip { border-width:4px }
@@ -877,6 +912,17 @@ article[data-view="decor"] .decor-board button[aria-pressed=true] {
 }
 
 /* 竖屏把长菜单与手牌分行，避免缩小文字或挤掉最右侧操作。 */
+/* 窄屏页签分成两行，上排两项、下排三项。 */
+@media (max-width:639px) {
+  #overlay article .book-tabs { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .book-tabs button { grid-column:span 2 }
+  .book-tabs button:nth-child(-n+2) { grid-column:span 3 }
+  .recipe-grid { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-width:350px) {
+  .book-tabs button { grid-column:span 3 }
+  .book-tabs button:last-child { grid-column:1/-1 }
+}
 @media (max-width:560px) {
   .rush-panels { grid-template-columns:1fr }
   .rush-rules p { margin-top:6px; font-size:1em }
@@ -888,7 +934,8 @@ article[data-view="decor"] .decor-board button[aria-pressed=true] {
   .collection,.choices,.honor-grid,.fair-stalls,.parts,.jukebox,.almanac,.fortune-page,.share-page {
     grid-template-columns:minmax(0,1fr);
   }
-  #overlay article .book-tabs { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .song-card { display:grid; gap:8px }
+  .song-card p { margin-top:5px }
   #overlay article[data-view="honors"] header span { display:none }
   .fortune-page,.share-page { padding:10px; align-content:center }
   .bamboo { width:min(30cqw,110px) }
